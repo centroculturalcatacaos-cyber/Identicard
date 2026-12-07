@@ -1,19 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
-async function enviarAlertaTelegramIdenticard(texto: string) {
-  const token = process.env.IDENTICARD_TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.IDENTICARD_TELEGRAM_CHAT_ID;
+type BotonTelegram = {
+  text: string;
+  callback_data: string;
+};
+
+async function enviarAlertaTelegramIdenticard(
+  texto: string,
+  botones?: BotonTelegram[]
+) {
+  const token = process.env.IDENTICARD_TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.IDENTICARD_TELEGRAM_CHAT_ID?.trim();
   if (!token || !chatId) return;
+
+  const payload: Record<string, unknown> = {
+    chat_id: chatId,
+    text: texto,
+    parse_mode: 'HTML',
+  };
+
+  if (botones && botones.length > 0) {
+    payload.reply_markup = {
+      inline_keyboard: [botones],
+    };
+  }
 
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text: texto,
-      parse_mode: 'HTML',
-    }),
+    body: JSON.stringify(payload),
   }).catch(() => {});
 }
 
@@ -29,9 +45,9 @@ export async function POST(req: NextRequest) {
           codigo_ronda: String(body.codigo_ronda).trim().toUpperCase(),
           tipo_ronda: body.tipo_ronda === 'jueves_estelar' ? 'jueves_estelar' : 'pozo_diario',
           fecha_ronda: body.fecha_ronda || new Date().toISOString().slice(0, 10),
-          pct_premios: Number(body.pct_premios ?? 45),
-          pct_operacion: Number(body.pct_operacion ?? 35),
-          pct_bmh: Number(body.pct_bmh ?? 20),
+          pct_premios: Number(body.pct_premios ?? 70),
+          pct_operacion: Number(body.pct_operacion ?? 20),
+          pct_bmh: Number(body.pct_bmh ?? 10),
           estado: 'abierta',
         })
         .select()
@@ -42,6 +58,9 @@ export async function POST(req: NextRequest) {
     }
 
     if (accion === 'registrar_aporte') {
+      const requiereValidacion = Boolean(body.requiere_validacion);
+      const estadoInicial = requiereValidacion ? 'pendiente' : 'validado';
+
       const { data, error } = await supabaseAdmin.rpc('registrar_aporte_ronda', {
         p_ronda_id: body.ronda_id,
         p_carnet_id: body.carnet_id || null,
@@ -54,26 +73,104 @@ export async function POST(req: NextRequest) {
             ? Number(body.monto_pagado)
             : null,
         p_referencia_pago: body.referencia_pago || null,
+        p_estado_pago: estadoInicial,
       });
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
+      const fila = Array.isArray(data) ? data[0] : data;
+
       if (body.notificar_telegram) {
-        const fila = Array.isArray(data) ? data[0] : data;
+        const botones: BotonTelegram[] | undefined = fila?.id
+          ? [
+              { text: '✅ Aceptar Pago', callback_data: `validar_aporte:${fila.id}` },
+              { text: '❌ Rechazar', callback_data: `rechazar_aporte:${fila.id}` },
+            ]
+          : undefined;
+
         await enviarAlertaTelegramIdenticard(
-          `🎟️ <b>IDENTICARD · Nuevo Ticket Pozo 8:00 PM</b>\n` +
+          `🎟️ <b>IDENTICARD · Ticket Pozo 8:00 PM (${estadoInicial.toUpperCase()})</b>\n` +
             `• Ticket: <b>#${fila?.numero_ticket ?? '?'}</b>\n` +
             `• Participante: <b>${body.participante_nombre || 'Participante'}</b> (${body.participante_contacto || 'sin dato'})\n` +
             `• Modalidad: ${body.origen_entrada || 'aporte_diario_s2'}\n` +
-            `• Pago Plin/Dale (955537731) · Ref: <code>${body.referencia_pago || 'sin ref.'}</code>`
+            `• Pago Plin/Dale (955537731) · Ref: <code>${body.referencia_pago || 'sin ref.'}</code>`,
+          botones
         );
       }
 
       return NextResponse.json({ ok: true, data });
     }
 
+    if (accion === 'validar_aporte') {
+      const { data: aporte, error: errFetch } = await supabaseAdmin
+        .from('aportes_ronda')
+        .select('id, ronda_id')
+        .eq('id', body.aporte_id)
+        .single();
+
+      if (errFetch || !aporte) {
+        return NextResponse.json({ error: 'Ticket no encontrado' }, { status: 404 });
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('aportes_ronda')
+        .update({ estado_pago: 'validado' })
+        .eq('id', body.aporte_id)
+        .select()
+        .single();
+
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+      await supabaseAdmin.rpc('recalcular_ronda_validada', { p_ronda_id: aporte.ronda_id });
+      return NextResponse.json({ ok: true, data });
+    }
+
+    if (accion === 'rechazar_aporte') {
+      const { data: aporte, error: errFetch } = await supabaseAdmin
+        .from('aportes_ronda')
+        .select('id, ronda_id, carnet_id, origen_entrada, estado_pago')
+        .eq('id', body.aporte_id)
+        .single();
+
+      if (errFetch || !aporte) {
+        return NextResponse.json({ error: 'Ticket no encontrado' }, { status: 404 });
+      }
+
+      if (
+        aporte.origen_entrada === 'pase_anual_30d' &&
+        aporte.carnet_id &&
+        aporte.estado_pago !== 'rechazado'
+      ) {
+        const { data: c } = await supabaseAdmin
+          .from('carnets')
+          .select('pases_pozo_restantes')
+          .eq('id', aporte.carnet_id)
+          .single();
+        if (c) {
+          await supabaseAdmin
+            .from('carnets')
+            .update({ pases_pozo_restantes: Number(c.pases_pozo_restantes ?? 0) + 1 })
+            .eq('id', aporte.carnet_id);
+        }
+      }
+
+      const { data, error } = await supabaseAdmin
+        .from('aportes_ronda')
+        .update({ estado_pago: 'rechazado' })
+        .eq('id', body.aporte_id)
+        .select()
+        .single();
+
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+      await supabaseAdmin.rpc('recalcular_ronda_validada', { p_ronda_id: aporte.ronda_id });
+      return NextResponse.json({ ok: true, data });
+    }
+
     if (accion === 'activar_carnet') {
       const monto = Number(body.monto_pagado ?? 60);
+      const requiereValidacion = Boolean(body.requiere_validacion);
+      const estadoInicial = requiereValidacion ? 'pendiente' : 'validado';
 
       const { data, error } = await supabaseAdmin.rpc('activar_carnet_anual', {
         p_codigo_carnet: String(body.codigo_carnet).trim().toUpperCase(),
@@ -94,18 +191,28 @@ export async function POST(req: NextRequest) {
           body.pases_pozo !== undefined && body.pases_pozo !== null
             ? Number(body.pases_pozo)
             : null,
+        p_estado_pago: estadoInicial,
       });
 
       if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
+      const fila = Array.isArray(data) ? data[0] : data;
+
       if (body.notificar_telegram) {
-        const fila = Array.isArray(data) ? data[0] : data;
+        const botones: BotonTelegram[] | undefined = fila?.id
+          ? [
+              { text: '✅ Aceptar Pasaporte', callback_data: `validar_carnet:${fila.id}` },
+              { text: '❌ Rechazar', callback_data: `rechazar_carnet:${fila.id}` },
+            ]
+          : undefined;
+
         await enviarAlertaTelegramIdenticard(
-          `💳 <b>IDENTICARD · Pasaporte Activado</b>\n` +
+          `💳 <b>IDENTICARD · Pasaporte (${estadoInicial.toUpperCase()})</b>\n` +
             `• Socio: <b>${String(body.nombre_completo).trim()}</b> (${body.telefono || 'sin tel.'})\n` +
             `• Código: <code>${fila?.codigo_carnet || body.codigo_carnet}</code> | Embajador: <code>${fila?.codigo_referido_propio || body.codigo_referido_propio}</code>\n` +
             `• Referido por: <code>${body.referido_por_codigo || 'ninguno'}</code> | Comisión: <b>S/ ${Number(fila?.comision_generada ?? 0).toFixed(2)}</b>\n` +
-            `• Monto: <b>S/ ${monto.toFixed(2)}</b> · Plin/Dale (955537731) · Ref: <code>${body.referencia_pago || 'sin ref.'}</code>`
+            `• Monto: <b>S/ ${monto.toFixed(2)}</b> · Plin/Dale (955537731) · Ref: <code>${body.referencia_pago || 'sin ref.'}</code>`,
+          botones
         );
       }
 
@@ -113,6 +220,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (accion === 'cerrar_ronda') {
+      await supabaseAdmin.rpc('recalcular_ronda_validada', { p_ronda_id: body.ronda_id });
       const { data, error } = await supabaseAdmin.rpc('cerrar_y_calcular_ronda', {
         p_ronda_id: body.ronda_id,
         p_marcar_como: body.marcar_como || 'cerrada',

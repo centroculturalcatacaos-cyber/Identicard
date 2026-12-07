@@ -5,11 +5,15 @@ import Link from 'next/link';
 import { supabasePublic } from '@/lib/supabase/public';
 import type { Gremio, RondaSorteo, AporteRonda, OrigenEntrada } from '@/lib/types/identicard';
 
+type AporteConEstado = AporteRonda & {
+  estado_pago?: 'pendiente' | 'validado' | 'rechazado';
+};
+
 export default function OperacionPage() {
   const [gremios, setGremios] = useState<Gremio[]>([]);
   const [rondas, setRondas] = useState<RondaSorteo[]>([]);
   const [rondaActivaId, setRondaActivaId] = useState('');
-  const [aportes, setAportes] = useState<AporteRonda[]>([]);
+  const [aportes, setAportes] = useState<AporteConEstado[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -55,7 +59,7 @@ export default function OperacionPage() {
         .select('*')
         .eq('ronda_id', seleccionada)
         .order('numero_ticket', { ascending: false });
-      setAportes((aData ?? []) as AporteRonda[]);
+      setAportes((aData ?? []) as AporteConEstado[]);
     }
   }
 
@@ -113,6 +117,7 @@ export default function OperacionPage() {
       participante_contacto: contactoParticipante,
       origen_entrada: origenEntrada,
       referencia_pago: referenciaPago || null,
+      notificar_telegram: true,
     });
     if (data && Array.isArray(data) && data[0]) {
       setStatusMsg(data[0].mensaje);
@@ -134,6 +139,7 @@ export default function OperacionPage() {
       placa_o_unidad: placaUnidad || null,
       referido_por_codigo: referidoPor || null,
       monto_pagado: 60,
+      notificar_telegram: true,
     });
     if (data && Array.isArray(data) && data[0]) {
       const row = data[0];
@@ -165,6 +171,10 @@ export default function OperacionPage() {
   }
 
   const rondaActual = rondas.find((r) => r.id === rondaActivaId) || null;
+  const totalRecaudado = Number(rondaActual?.total_recaudado ?? 0);
+  const bolsaPremios = Number(rondaActual?.bolsa_premios ?? 0);
+  const aporteOperacion = Number(rondaActual?.aporte_operacion ?? 0);
+  const aporteBmh = Number(rondaActual?.aporte_bmh ?? 0);
 
   return (
     <main className="min-h-screen bg-slate-950 text-slate-100 p-4 md:p-8">
@@ -172,10 +182,10 @@ export default function OperacionPage() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div>
             <p className="text-xs uppercase tracking-wider text-emerald-400 font-semibold">
-              Identicard.me · Consola Operativa
+              Identicard.me · Consola Operativa (Admin)
             </p>
             <h1 className="text-2xl md:text-3xl font-bold text-white">
-              Rondas, Aportes Diarios, Motorizados y Carnets
+              Rondas, Validación de Pagos, Motorizados y Carnets
             </h1>
           </div>
           <div className="flex items-center gap-2 text-sm">
@@ -189,7 +199,7 @@ export default function OperacionPage() {
               href="/pozo"
               className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
             >
-              Verificador Público
+              Vista Pública Pozo
             </Link>
           </div>
         </header>
@@ -203,6 +213,36 @@ export default function OperacionPage() {
           <div className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200">
             {errorMsg}
           </div>
+        )}
+
+        {/* Indicadores internos de la ronda seleccionada (solo Admin) */}
+        {rondaActual && (
+          <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
+              <p className="text-xs text-slate-400">Recaudado Validado</p>
+              <p className="text-xl font-bold text-white mt-1">
+                S/ {totalRecaudado.toFixed(2)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+              <p className="text-xs text-emerald-300">Bolsa Premios ({rondaActual.pct_premios}%)</p>
+              <p className="text-xl font-bold text-emerald-300 mt-1">
+                S/ {bolsaPremios.toFixed(2)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
+              <p className="text-xs text-slate-400">Operación ({rondaActual.pct_operacion}%)</p>
+              <p className="text-xl font-bold text-white mt-1">
+                S/ {aporteOperacion.toFixed(2)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4">
+              <p className="text-xs text-sky-300">Fondo Comunitario ({rondaActual.pct_bmh}%)</p>
+              <p className="text-xl font-bold text-sky-300 mt-1">
+                S/ {aporteBmh.toFixed(2)}
+              </p>
+            </div>
+          </section>
         )}
 
         {/* Selector y cierre de ronda */}
@@ -260,8 +300,8 @@ export default function OperacionPage() {
               onChange={(e) => setTipoRonda(e.target.value as 'pozo_diario' | 'jueves_estelar')}
               className="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
             >
-              <option value="pozo_diario">Pozo Diario</option>
-              <option value="jueves_estelar">Jueves Estelar (5:00 PM)</option>
+              <option value="pozo_diario">Pozo Diario (8:00 PM)</option>
+              <option value="jueves_estelar">Jueves Estelar</option>
             </select>
             <button
               type="submit"
@@ -274,15 +314,13 @@ export default function OperacionPage() {
 
         {/* Formularios: Aporte Diario / Motorizado y Carnet Anual */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Registrar Aporte */}
           <form
             onSubmit={handleRegistrarAporte}
             className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3"
           >
             <h2 className="text-lg font-bold text-white">Registrar Aporte / Entrada a Ronda</h2>
             <p className="text-xs text-slate-400">
-              S/ 2 público (beneficios del día + pozo) · S/ 3 motorizado · o 1 pase de los 30 del
-              plan anual.
+              S/ 2 público · S/ 3 motorizado · o 1 pase de cortesía.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -312,8 +350,8 @@ export default function OperacionPage() {
               >
                 <option value="aporte_diario_s2">Aporte Diario Persona (S/ 2.00)</option>
                 <option value="aporte_motorizado_s3">Aporte Motorizado (S/ 3.00)</option>
-                <option value="pase_anual_30d">Usar 1 Pase Anual (de los 30)</option>
-                <option value="ticket_jueves">Entrada Jueves Estelar</option>
+                <option value="pase_anual_30d">Usar 1 Pase de Cortesía</option>
+                <option value="ticket_jueves">Entrada Especial</option>
               </select>
 
               <select
@@ -333,7 +371,7 @@ export default function OperacionPage() {
               type="text"
               value={referenciaPago}
               onChange={(e) => setReferenciaPago(e.target.value)}
-              placeholder="Ref. Yape / Plin / Caja (opcional)"
+              placeholder="Ref. Plin / Dale / Yape (opcional)"
               className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
             />
 
@@ -341,19 +379,17 @@ export default function OperacionPage() {
               type="submit"
               className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2.5 text-sm transition"
             >
-              Registrar Ticket en Ronda
+              Registrar Ticket y Alertar a Telegram
             </button>
           </form>
 
-          {/* Activar Carnet Anual (S/ 60 + 33% / S/ 20 comisión) */}
           <form
             onSubmit={handleActivarCarnet}
             className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3"
           >
             <h2 className="text-lg font-bold text-white">Activar Carnet Anual (S/ 60)</h2>
             <p className="text-xs text-slate-400">
-              365 días de beneficios + 30 pases de pozo + comisión automática de 33% (S/ 20) si hay
-              promotor.
+              365 días de beneficios + 30 pases de pozo + comisión de S/ 20 si hay promotor.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -419,7 +455,7 @@ export default function OperacionPage() {
           </form>
         </section>
 
-        {/* Tickets de la ronda seleccionada */}
+        {/* Tickets de la ronda seleccionada con validación de pago */}
         <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3">
           <h2 className="text-lg font-bold text-white">Tickets de la Ronda ({aportes.length})</h2>
           {aportes.length === 0 ? (
@@ -432,45 +468,83 @@ export default function OperacionPage() {
                     <th className="py-2 pr-4"># Ticket</th>
                     <th className="py-2 pr-4">Participante</th>
                     <th className="py-2 pr-4">Contacto</th>
-                    <th className="py-2 pr-4">Origen</th>
+                    <th className="py-2 pr-4">Pago</th>
                     <th className="py-2 pr-4">Monto</th>
-                    <th className="py-2">Acción</th>
+                    <th className="py-2">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800">
-                  {aportes.map((ap) => (
-                    <tr key={ap.id}>
-                      <td className="py-2.5 pr-4 font-mono text-emerald-400 font-bold">
-                        #{ap.numero_ticket}
-                      </td>
-                      <td className="py-2.5 pr-4">{ap.participante_nombre}</td>
-                      <td className="py-2.5 pr-4 text-slate-400">{ap.participante_contacto}</td>
-                      <td className="py-2.5 pr-4 text-xs text-slate-300">{ap.origen_entrada}</td>
-                      <td className="py-2.5 pr-4">S/ {Number(ap.monto_pagado).toFixed(2)}</td>
-                      <td className="py-2.5">
-                        {ap.es_ganador ? (
-                          <span className="text-xs font-semibold text-emerald-300">
-                            Ganador (S/ {Number(ap.premio_asignado).toFixed(2)})
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              llamarApi({
-                                accion: 'marcar_ganador',
-                                aporte_id: ap.id,
-                                es_ganador: true,
-                                premio_asignado: rondaActual?.bolsa_premios ?? 0,
-                              })
-                            }
-                            className="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40"
+                  {aportes.map((ap) => {
+                    const estadoPago = ap.estado_pago || 'validado';
+                    return (
+                      <tr key={ap.id}>
+                        <td className="py-2.5 pr-4 font-mono text-emerald-400 font-bold">
+                          #{ap.numero_ticket}
+                        </td>
+                        <td className="py-2.5 pr-4">{ap.participante_nombre}</td>
+                        <td className="py-2.5 pr-4 text-slate-400">{ap.participante_contacto}</td>
+                        <td className="py-2.5 pr-4">
+                          <span
+                            className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                              estadoPago === 'validado'
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : estadoPago === 'rechazado'
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : 'bg-amber-500/20 text-amber-300'
+                            }`}
                           >
-                            Marcar Ganador
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                            {estadoPago.toUpperCase()}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-4">S/ {Number(ap.monto_pagado).toFixed(2)}</td>
+                        <td className="py-2.5 flex flex-wrap gap-1.5">
+                          {estadoPago !== 'validado' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                llamarApi({ accion: 'validar_aporte', aporte_id: ap.id })
+                              }
+                              className="text-xs px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
+                            >
+                              Aceptar Pago
+                            </button>
+                          )}
+                          {estadoPago !== 'rechazado' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                llamarApi({ accion: 'rechazar_aporte', aporte_id: ap.id })
+                              }
+                              className="text-xs px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40"
+                            >
+                              Rechazar
+                            </button>
+                          )}
+                          {estadoPago === 'validado' &&
+                            (ap.es_ganador ? (
+                              <span className="text-xs font-semibold text-amber-300 py-1">
+                                Ganador (S/ {Number(ap.premio_asignado).toFixed(2)})
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  llamarApi({
+                                    accion: 'marcar_ganador',
+                                    aporte_id: ap.id,
+                                    es_ganador: true,
+                                    premio_asignado: rondaActual?.bolsa_premios ?? 0,
+                                  })
+                                }
+                                className="text-xs px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40"
+                              >
+                                Marcar Ganador
+                              </button>
+                            ))}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

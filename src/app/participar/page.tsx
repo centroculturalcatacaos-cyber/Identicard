@@ -98,6 +98,7 @@ export default function ParticiparPage() {
             dias_vigencia: esAnual ? 365 : 7,
             pases_pozo: esAnual ? 30 : 3,
             referencia_pago: referenciaPago.trim() || null,
+            requiere_validacion: true,
             notificar_telegram: true,
           }),
         });
@@ -109,11 +110,11 @@ export default function ParticiparPage() {
 
         setResultado({
           titulo: esAnual
-            ? '¡Pasaporte Anual Identicard Activado!'
-            : '¡Pase Turista (7 Días) Activado!',
+            ? '¡Solicitud de Pasaporte Anual Enviada!'
+            : '¡Solicitud de Pase Turista (7 Días) Enviada!',
           detalle: esAnual
-            ? `Vigente por 365 días en Catacaos, Lobitos, Pimentel, Paracas y todo el Perú. Incluye 30 jugadas al Pozo de las 8:00 PM y tu código ${codigoRefPropio} (ganas S/ 20 por referido).`
-            : `Vigente por 7 días con descuentos en comercios aliados, transporte verificado y 3 jugadas de cortesía al Pozo de las 8:00 PM.`,
+            ? `Queda activo en cuanto se valide tu pago. Incluye 365 días de beneficios, 30 jugadas al Pozo de las 8:00 PM y tu código ${codigoRefPropio} (ganas S/ 20 por referido).`
+            : `Queda activo en cuanto se valide tu pago. Vigente por 7 días con descuentos aliados, transporte verificado y 3 jugadas al Pozo de las 8:00 PM.`,
           codigo: codigoCarnet,
           rutaVerificacion: `/cuenta?codigo=${encodeURIComponent(codigoCarnet)}`,
         });
@@ -139,6 +140,7 @@ export default function ParticiparPage() {
             participante_contacto: contacto.trim(),
             origen_entrada: esMotorizado ? 'aporte_motorizado_s3' : 'aporte_diario_s2',
             referencia_pago: referenciaPago.trim() || null,
+            requiere_validacion: true,
             notificar_telegram: true,
           }),
         });
@@ -153,11 +155,11 @@ export default function ParticiparPage() {
 
         setResultado({
           titulo: esMotorizado
-            ? '¡Unidad Verificada Hoy + Ticket Pozo 8:00 PM!'
-            : '¡Ticket Registrado para el Pozo de las 8:00 PM!',
+            ? '¡Unidad Enviada para Validación + Pozo 8:00 PM!'
+            : '¡Ticket Enviado para Validación · Pozo 8:00 PM!',
           detalle: esMotorizado
-            ? `Tu unidad (${placa.trim().toUpperCase()}) está verificada hoy para atender viajeros y participa en el sorteo de las 8:00 PM (Ronda ${rondaAbierta.codigo_ronda}).`
-            : `Participas hoy a las 8:00 PM en la ronda ${rondaAbierta.codigo_ronda} con tu ticket #${ticketNum}.`,
+            ? `Tu unidad (${placa.trim().toUpperCase()}) y tu ticket #${ticketNum} en la ronda ${rondaAbierta.codigo_ronda} se activan al confirmar el pago.`
+            : `Tu ticket #${ticketNum} en la ronda ${rondaAbierta.codigo_ronda} entra al sorteo de las 8:00 PM al confirmar el pago.`,
           codigo: `TICKET #${ticketNum}`,
           rutaVerificacion: '/pozo',
         });
@@ -211,7 +213,7 @@ export default function ParticiparPage() {
           <div className="text-center space-y-1">
             <h1 className="text-2xl font-extrabold text-[#0B1F3A]">Elige cómo participar hoy</h1>
             <p className="text-xs text-slate-600">
-              Activación inmediata desde tu celular · Sorteo diario a las 8:00 PM
+              Activación desde tu celular · Sorteo diario a las 8:00 PM
             </p>
           </div>
 
@@ -409,7 +411,6 @@ export default function ParticiparPage() {
                 />
               </div>
 
-              {/* Etiqueta fija sin selector cruzado */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">Modalidad</label>
                 <div className="w-full rounded-xl bg-slate-100 border border-slate-200 px-3.5 py-2.5 text-sm text-[#0B1F3A] font-bold">
@@ -449,7 +450,6 @@ export default function ParticiparPage() {
               )}
             </div>
 
-            {/* Pago Plin / Banco Dale */}
             <div className="rounded-2xl border border-slate-200 bg-[#FAF8F5] p-4 space-y-3">
               <div className="flex flex-col sm:flex-row items-center gap-4">
                 <div className="bg-white p-2 rounded-xl border border-slate-200 shrink-0">
@@ -493,7 +493,7 @@ export default function ParticiparPage() {
               className="w-full rounded-2xl bg-[#EA580C] hover:bg-orange-700 disabled:opacity-50 text-white font-extrabold py-4 text-sm shadow-md shadow-orange-600/20 transition"
             >
               {enviando
-                ? 'Activando...'
+                ? 'Enviando...'
                 : modalidad === 'carnet_s60'
                   ? 'Activar Pasaporte Anual (S/ 60)'
                   : modalidad === 'turista_s15'
