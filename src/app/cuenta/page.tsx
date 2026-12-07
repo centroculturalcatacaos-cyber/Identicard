@@ -18,6 +18,7 @@ import type { Carnet } from '@/lib/types/identicard';
 export default function CuentaUnificadaPage() {
   const [codigoBusqueda, setCodigoBusqueda] = useState('MEM-ZJ3AF-090');
   const [carnet, setCarnet] = useState<Carnet | null>(null);
+  const [totalReferidos, setTotalReferidos] = useState(0);
   const [cargando, setCargando] = useState(true);
   const [mostrarQR, setMostrarQR] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -27,6 +28,7 @@ export default function CuentaUnificadaPage() {
     if (!limpio) return;
     setCargando(true);
     setErrorMsg(null);
+    setTotalReferidos(0);
 
     const { data, error } = await supabasePublic
       .from('carnets')
@@ -44,13 +46,27 @@ export default function CuentaUnificadaPage() {
       setErrorMsg(`No se encontró ningún carnet con código ${limpio}.`);
       setCarnet(null);
     } else {
-      setCarnet(data as Carnet);
+      const socio = data as Carnet;
+      setCarnet(socio);
+
+      if (socio.codigo_referido_propio) {
+        const { count } = await supabasePublic
+          .from('carnets')
+          .select('id', { count: 'exact', head: true })
+          .eq('referido_por_codigo', socio.codigo_referido_propio);
+        setTotalReferidos(count ?? 0);
+      }
     }
     setCargando(false);
   }
 
   useEffect(() => {
-    buscarCarnet(codigoBusqueda);
+    const params =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const codigoUrl = params?.get('codigo')?.trim().toUpperCase();
+    const inicial = codigoUrl || 'MEM-ZJ3AF-090';
+    setCodigoBusqueda(inicial);
+    buscarCarnet(inicial);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -74,11 +90,17 @@ export default function CuentaUnificadaPage() {
 
           <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
             <Link
+              href="/participar"
+              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700"
+            >
+              Participar / Activar
+            </Link>
+            <Link
               href="/pozo"
               className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 flex items-center gap-1.5"
             >
               <Ticket className="w-4 h-4 text-emerald-400" />
-              Pozo y Jueves
+              Pozo 8:00 PM
             </Link>
             <Link
               href="/directorio"
@@ -122,8 +144,8 @@ export default function CuentaUnificadaPage() {
           <div className="rounded-3xl border border-amber-500/30 bg-amber-500/10 p-6 text-amber-200 space-y-2">
             <p className="font-semibold">{errorMsg ?? 'Sin datos de pasaporte'}</p>
             <p className="text-xs text-amber-200/80">
-              Tip: Puedes activar un carnet anual desde el <strong>Panel Operación</strong> o
-              insertar uno en la tabla <code>carnets</code> de Supabase.
+              Tip: Puedes activar un Pasaporte Anual (S/ 60) o Pase Turista (S/ 15) desde{' '}
+              <strong>/participar</strong> o el <strong>Panel Operación</strong>.
             </p>
           </div>
         ) : (
@@ -158,7 +180,7 @@ export default function CuentaUnificadaPage() {
 
             {/* 3 Módulos Principales */}
             <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              {/* 1. Pasaporte + Puente Confiaf + 30 Pases Pozo */}
+              {/* 1. Pasaporte + Puente Confiaf + Pases Pozo */}
               <div className="rounded-3xl border border-slate-800 bg-slate-900 p-6 flex flex-col justify-between space-y-4">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -173,7 +195,7 @@ export default function CuentaUnificadaPage() {
 
                   <p className="text-sm text-slate-300 leading-relaxed">
                     Código: <strong className="font-mono text-white">{carnet.codigo_carnet}</strong>.
-                    Beneficios anuales (365 días),{' '}
+                    Beneficios en destinos aliados,{' '}
                     <strong className="text-emerald-300">
                       {carnet.pases_pozo_restantes} pases de pozo
                     </strong>{' '}
@@ -205,7 +227,7 @@ export default function CuentaUnificadaPage() {
                       2. Modo Embajador
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-300">
-                      33% POR ANUAL
+                      {totalReferidos} REFERIDOS
                     </span>
                   </div>
 
@@ -223,10 +245,10 @@ export default function CuentaUnificadaPage() {
                 </div>
 
                 <Link
-                  href="/operacion?tab=carnets"
+                  href="/participar"
                   className="block w-full text-center rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 font-semibold py-2.5 text-sm transition"
                 >
-                  Registrar Referido / Carnet →
+                  Activar Nuevo Referido →
                 </Link>
               </div>
 
@@ -244,9 +266,8 @@ export default function CuentaUnificadaPage() {
                   </div>
 
                   <p className="text-sm text-slate-300 leading-relaxed">
-                    Conecta conductores con QR en unidad, hospedajes, gastronomía, comercios,
-                    pozo diario (S/ 2 personas · S/ 3 motorizados) y sorteo de los jueves a las
-                    5:00 PM.
+                    Conecta conductores con QR en unidad, hospedajes, gastronomía, agencias, pozo
+                    diario (S/ 2 · S/ 3 motorizados) y sorteo de las 8:00 PM.
                   </p>
                 </div>
 
