@@ -2,6 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import {
+  Ticket,
+  Clock,
+  Search,
+  Trophy,
+  Sparkles,
+  PlusCircle,
+  CheckCircle2,
+} from 'lucide-react';
 import { supabasePublic } from '@/lib/supabase/public';
 import type { RondaSorteo, AporteRonda } from '@/lib/types/identicard';
 
@@ -37,6 +46,26 @@ export default function PozoPage() {
     cargar();
   }, []);
 
+  const totalRecaudado = Number(ronda?.total_recaudado ?? 0);
+  const pctPremios = Number(ronda?.pct_premios ?? 45);
+  const pctOperacion = Number(ronda?.pct_operacion ?? 35);
+  const pctBmh = Number(ronda?.pct_bmh ?? 20);
+
+  const bolsaPremios =
+    Number(ronda?.bolsa_premios ?? 0) > 0
+      ? Number(ronda?.bolsa_premios)
+      : Number(((totalRecaudado * pctPremios) / 100).toFixed(2));
+
+  const aporteOperacion =
+    Number(ronda?.aporte_operacion ?? 0) > 0
+      ? Number(ronda?.aporte_operacion)
+      : Number(((totalRecaudado * pctOperacion) / 100).toFixed(2));
+
+  const aporteBmh =
+    Number(ronda?.aporte_bmh ?? 0) > 0
+      ? Number(ronda?.aporte_bmh)
+      : Number((totalRecaudado - bolsaPremios - aporteOperacion).toFixed(2));
+
   const filtrados = aportes.filter((item) => {
     const q = busqueda.trim().toLowerCase();
     if (!q) return item.es_ganador;
@@ -48,97 +77,177 @@ export default function PozoPage() {
   });
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white p-4 md:p-8">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
-          <div>
-            <p className="text-xs uppercase tracking-wider text-emerald-400">Identicard.me</p>
-            <h1 className="text-2xl md:text-3xl font-bold">Pozo Diario y Sorteo Semanal</h1>
+    <main className="min-h-screen bg-[#FAF8F5] text-slate-900 p-4 md:p-8">
+      <div className="max-w-4xl mx-auto space-y-6">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
+          <div className="space-y-1">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-700"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Identicard.me · Pozo Diario</span>
+            </Link>
+            <h1 className="text-2xl md:text-3xl font-extrabold text-[#0B1F3A]">
+              Pozo Diario · Sorteo 8:00 PM
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 flex items-center gap-1.5">
+              <Clock className="w-4 h-4 text-[#EA580C]" />
+              <span>
+                Participa desde <strong>S/ 2</strong> (o <strong>S/ 3</strong> motorizados
+                activos) · {aportes.length} {aportes.length === 1 ? 'ticket' : 'tickets'} en
+                ronda
+              </span>
+            </p>
           </div>
-          <div className="flex items-center gap-2 text-sm">
+
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+            <Link
+              href="/participar"
+              className="px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white font-extrabold flex items-center gap-1.5 shadow-sm transition"
+            >
+              <PlusCircle className="w-4 h-4" />
+              Comprar Ticket
+            </Link>
             <Link
               href="/cuenta"
-              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700"
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 font-bold text-[#0B1F3A] transition"
             >
-              Cuenta Unificada
+              Mi Pasaporte
             </Link>
             <Link
               href="/directorio"
-              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700"
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 font-bold text-[#0B1F3A] transition"
             >
-              Circuito
+              Destinos
             </Link>
           </div>
         </header>
 
         {cargando ? (
-          <p className="text-slate-400">Cargando ronda...</p>
+          <div className="rounded-3xl border border-slate-200 bg-white p-8 text-slate-500 text-sm">
+            Cargando ronda del pozo...
+          </div>
         ) : !ronda ? (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-300">
-            Aún no hay rondas registradas. Ábrelas desde el Panel de Operación.
+          <div className="rounded-3xl border border-slate-200 bg-white p-7 text-slate-700 space-y-3 shadow-sm">
+            <p className="font-extrabold text-[#0B1F3A] text-base">
+              Aún no hay rondas registradas.
+            </p>
+            <p className="text-xs text-slate-600">
+              Abre la ronda de hoy desde el Panel de Operación para empezar a recibir tickets.
+            </p>
+            <Link
+              href="/operacion"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1F3A] text-white text-xs font-bold"
+            >
+              Ir a Operación
+            </Link>
           </div>
         ) : (
           <>
-            <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-                <p className="text-xs text-slate-400">Total Recaudado</p>
-                <p className="text-xl font-bold mt-1">
-                  S/ {Number(ronda.total_recaudado).toFixed(2)}
+            {/* Estado de la ronda */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#0B1F3A] text-white px-5 py-3.5 text-xs">
+              <div className="flex items-center gap-2">
+                <Ticket className="w-4 h-4 text-amber-400" />
+                <span>
+                  Ronda: <strong className="font-mono text-amber-300">{ronda.codigo_ronda}</strong>{' '}
+                  · Fecha: <strong>{ronda.fecha_ronda}</strong>
+                </span>
+              </div>
+              <span className="px-3 py-1 rounded-full font-extrabold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                Estado: {ronda.estado}
+              </span>
+            </div>
+
+            {/* Tarjetas de reparto transparente */}
+            <section className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <p className="text-xs font-semibold text-slate-500">Total Recaudado</p>
+                <p className="text-xl sm:text-2xl font-extrabold text-[#0B1F3A] mt-1">
+                  S/ {totalRecaudado.toFixed(2)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-                <p className="text-xs text-emerald-300">Bolsa Premios</p>
-                <p className="text-xl font-bold text-emerald-300 mt-1">
-                  S/ {Number(ronda.bolsa_premios).toFixed(2)}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
+                <p className="text-xs font-bold text-emerald-800">
+                  Bolsa Premios ({pctPremios}%)
+                </p>
+                <p className="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1">
+                  S/ {bolsaPremios.toFixed(2)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-                <p className="text-xs text-slate-400">Operación</p>
-                <p className="text-xl font-bold mt-1">
-                  S/ {Number(ronda.aporte_operacion).toFixed(2)}
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                <p className="text-xs font-semibold text-slate-500">
+                  Operación ({pctOperacion}%)
+                </p>
+                <p className="text-xl sm:text-2xl font-extrabold text-slate-800 mt-1">
+                  S/ {aporteOperacion.toFixed(2)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4">
-                <p className="text-xs text-sky-300">Fondo Comunitario</p>
-                <p className="text-xl font-bold text-sky-300 mt-1">
-                  S/ {Number(ronda.aporte_bmh).toFixed(2)}
+              <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 shadow-sm">
+                <p className="text-xs font-bold text-sky-800">
+                  Fondo Comunitario ({pctBmh}%)
+                </p>
+                <p className="text-xl sm:text-2xl font-extrabold text-sky-700 mt-1">
+                  S/ {aporteBmh.toFixed(2)}
                 </p>
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
+            {/* Buscador de ticket y ganadores */}
+            <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4 shadow-sm">
               <div>
-                <label className="block text-sm font-medium text-slate-200 mb-2">
-                  Consulta tu participación o ganador (por # ticket, DNI/contacto o nombre)
+                <label className="block text-sm font-extrabold text-[#0B1F3A] mb-2">
+                  Consulta tu ticket o ganador (por # ticket, celular/DNI o nombre)
                 </label>
-                <input
-                  type="text"
-                  value={busqueda}
-                  onChange={(e) => setBusqueda(e.target.value)}
-                  placeholder="Ej. 1 o 70123456"
-                  className="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-400"
-                />
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={busqueda}
+                    onChange={(e) => setBusqueda(e.target.value)}
+                    placeholder="Ej. 1, 944123456 o tu nombre"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-300 pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-[#0B1F3A]"
+                  />
+                </div>
               </div>
 
               {filtrados.length === 0 ? (
-                <p className="text-sm text-slate-400">
-                  {busqueda.trim()
-                    ? 'No se encontraron coincidencias en esta ronda.'
-                    : 'Aún no hay ganadores marcados (o escribe tu número/DNI para verificar tu ticket).'}
-                </p>
+                <div className="rounded-2xl bg-[#FAF8F5] border border-slate-200/80 p-4 text-xs sm:text-sm text-slate-600">
+                  {busqueda.trim() ? (
+                    'No se encontraron tickets con ese dato en esta ronda.'
+                  ) : (
+                    <span>
+                      Aún no se han publicado ganadores de esta ronda. Escribe tu{' '}
+                      <strong>número de ticket</strong>, <strong>celular/DNI</strong> o{' '}
+                      <strong>nombre</strong> arriba para verificar que tu jugada esté activa.
+                    </span>
+                  )}
+                </div>
               ) : (
-                <ul className="divide-y divide-slate-800">
+                <ul className="divide-y divide-slate-200">
                   {filtrados.map((ap) => (
-                    <li key={ap.id} className="py-3 flex items-center justify-between text-sm">
-                      <div>
-                        <span className="font-mono text-emerald-400 font-semibold mr-2">
+                    <li
+                      key={ap.id}
+                      className="py-3.5 flex flex-wrap items-center justify-between gap-2 text-sm"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono px-2.5 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 font-extrabold text-xs">
                           #{ap.numero_ticket}
                         </span>
-                        <span className="font-medium">{ap.participante_nombre}</span>
-                        <span className="text-slate-400 ml-2">({ap.participante_contacto})</span>
+                        <span className="font-bold text-[#0B1F3A]">{ap.participante_nombre}</span>
+                        <span className="text-slate-500 text-xs">
+                          ({ap.participante_contacto})
+                        </span>
+                        {!ap.es_ganador && busqueda.trim() && (
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Ticket activo
+                          </span>
+                        )}
                       </div>
                       {ap.es_ganador && (
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
+                          <Trophy className="w-3.5 h-3.5" />
                           Ganador · S/ {Number(ap.premio_asignado).toFixed(2)}
                         </span>
                       )}

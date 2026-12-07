@@ -20,8 +20,10 @@ export default function CuentaUnificadaPage() {
   const [carnet, setCarnet] = useState<Carnet | null>(null);
   const [totalReferidos, setTotalReferidos] = useState(0);
   const [cargando, setCargando] = useState(true);
+  const [canjeandoPase, setCanjeandoPase] = useState(false);
   const [mostrarQR, setMostrarQR] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [avisoOk, setAvisoOk] = useState<string | null>(null);
 
   async function buscarCarnet(codigo: string) {
     const limpio = codigo.trim().toUpperCase();
@@ -58,6 +60,58 @@ export default function CuentaUnificadaPage() {
       }
     }
     setCargando(false);
+  }
+
+  async function canjearPasePozo() {
+    if (!carnet || carnet.pases_pozo_restantes <= 0) return;
+    setCanjeandoPase(true);
+    setErrorMsg(null);
+    setAvisoOk(null);
+
+    try {
+      const { data: rondas } = await supabasePublic
+        .from('rondas_sorteo')
+        .select('id, codigo_ronda')
+        .eq('estado', 'abierta')
+        .order('created_at', { ascending: false })
+        .limit(1);
+
+      const rondaActiva = rondas?.[0];
+      if (!rondaActiva) {
+        throw new Error('No hay una ronda del pozo abierta en este momento.');
+      }
+
+      const res = await fetch('/api/operacion', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          accion: 'registrar_aporte',
+          ronda_id: rondaActiva.id,
+          carnet_id: carnet.id,
+          gremio_id: carnet.gremio_id || null,
+          participante_nombre: carnet.nombre_completo,
+          participante_contacto: carnet.telefono || carnet.email || carnet.codigo_carnet,
+          origen_entrada: 'pase_anual_30d',
+          monto_pagado: 0,
+          notificar_telegram: true,
+        }),
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'No se pudo canjear el pase.');
+      }
+
+      const fila = Array.isArray(json.data) ? json.data[0] : json.data;
+      setAvisoOk(
+        `Pase canjeado: Ticket #${fila?.numero_ticket ?? 'OK'} activo en la ronda ${rondaActiva.codigo_ronda}.`
+      );
+      await buscarCarnet(carnet.codigo_carnet);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Error al canjear pase.');
+    } finally {
+      setCanjeandoPase(false);
+    }
   }
 
   useEffect(() => {
@@ -118,6 +172,20 @@ export default function CuentaUnificadaPage() {
           </div>
         </nav>
 
+        {/* Título principal de la vista */}
+        <header className="space-y-1">
+          <p className="text-xs uppercase tracking-wider text-emerald-400 font-semibold">
+            IDENTICARD.ME · Cuenta Unificada
+          </p>
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white">
+            Mi Pasaporte y Beneficios
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-400">
+            Consulta tu código QR, canjea tus pases del Pozo de las 8:00 PM y revisa tus
+            referidos y comisiones.
+          </p>
+        </header>
+
         {/* Buscador rápido de código de pasaporte */}
         <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 flex flex-col sm:flex-row gap-3">
           <input
@@ -136,6 +204,12 @@ export default function CuentaUnificadaPage() {
           </button>
         </section>
 
+        {avisoOk && (
+          <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs sm:text-sm text-emerald-200 font-medium">
+            {avisoOk}
+          </div>
+        )}
+
         {cargando ? (
           <div className="rounded-3xl border border-slate-800 bg-slate-900 p-8 text-slate-400">
             Cargando cuenta unificada...
@@ -150,15 +224,15 @@ export default function CuentaUnificadaPage() {
           </div>
         ) : (
           <>
-            {/* Cabecera Cuenta Unificada */}
+            {/* Cabecera del Socio */}
             <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div>
                 <p className="text-xs uppercase tracking-wider text-emerald-400 font-semibold">
-                  Cuenta Unificada Identicard.me
+                  Titular Registrado
                 </p>
-                <h1 className="text-2xl md:text-3xl font-bold text-white mt-1">
+                <h2 className="text-xl md:text-2xl font-bold text-white mt-1">
                   {carnet.nombre_completo}
-                </h1>
+                </h2>
                 <p className="text-sm text-slate-400 mt-0.5">
                   {carnet.email ?? carnet.telefono ?? 'Socio registrado'}
                   {carnet.gremios?.nombre ? ` · ${carnet.gremios.nombre}` : ''}
@@ -206,6 +280,17 @@ export default function CuentaUnificadaPage() {
                   <p className="text-xs text-slate-400">
                     Vence: {carnet.fecha_vencimiento_anual}
                   </p>
+
+                  {carnet.pases_pozo_restantes > 0 && (
+                    <button
+                      type="button"
+                      disabled={canjeandoPase}
+                      onClick={canjearPasePozo}
+                      className="w-full rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-50 border border-emerald-500/40 text-emerald-200 font-semibold py-2 text-xs transition"
+                    >
+                      {canjeandoPase ? 'Canjeando pase...' : 'Usar 1 Pase en el Pozo de Hoy'}
+                    </button>
+                  )}
                 </div>
 
                 {mostrarQR && (

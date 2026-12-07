@@ -98,7 +98,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* HERO PRINCIPAL (Azul profundo + botón Coral de alto contraste) */}
+      {/* HERO PRINCIPAL */}
       <section className="bg-[#0B1F3A] text-white relative overflow-hidden">
         <div className="max-w-6xl mx-auto px-4 py-12 md:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-7 space-y-6">
@@ -119,7 +119,6 @@ export default function HomePage() {
               en el <strong>Pozo de las 8:00 PM</strong>.
             </p>
 
-            {/* Botones principales con jerarquía visual clara */}
             <div className="flex flex-col sm:flex-row gap-3.5 pt-1">
               <Link
                 href="/participar"
@@ -139,7 +138,6 @@ export default function HomePage() {
               </Link>
             </div>
 
-            {/* Indicadores rápidos de confianza */}
             <div className="grid grid-cols-3 gap-4 pt-4 border-t border-white/10 text-xs sm:text-sm">
               <div>
                 <p className="font-extrabold text-amber-400 text-lg sm:text-xl">Desde S/ 15</p>
@@ -156,7 +154,6 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Tarjeta visual del Pasaporte Digital (Efecto Dotación) */}
           <div className="lg:col-span-5">
             <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-[#102A4C] to-emerald-950 border border-white/20 p-6 sm:p-7 shadow-2xl space-y-5">
               <div className="flex items-center justify-between">
@@ -233,7 +230,7 @@ export default function HomePage() {
           {DESTINOS.map((dest) => (
             <Link
               key={dest.nombre}
-              href="/directorio"
+              href={`/directorio?destino=${encodeURIComponent(dest.nombre)}`}
               className="group rounded-3xl overflow-hidden bg-white border border-slate-200 shadow-sm hover:shadow-xl transition flex flex-col justify-between"
             >
               <div className={`bg-gradient-to-br ${dest.color} p-6 text-white space-y-2`}>
@@ -255,7 +252,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* COMPARADOR DE PASAPORTES (Efecto Ancla: Turista 7 días vs. Anual) */}
+      {/* COMPARADOR DE PASAPORTES */}
       <section id="pasaportes" className="bg-white border-y border-slate-200 py-14 px-4">
         <div className="max-w-5xl mx-auto space-y-10">
           <div className="text-center max-w-2xl mx-auto space-y-2">
@@ -272,7 +269,6 @@ export default function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-            {/* Opción 1: Pase Turista 7 días */}
             <div className="rounded-3xl border border-slate-200 bg-[#FAF8F5] p-7 flex flex-col justify-between space-y-6">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -313,7 +309,6 @@ export default function HomePage() {
               </Link>
             </div>
 
-            {/* Opción 2: Pasaporte Anual (Más elegido - borde dorado y botón coral) */}
             <div className="rounded-3xl border-2 border-amber-500 bg-white p-7 shadow-xl flex flex-col justify-between space-y-6 relative">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -363,7 +358,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* EL POZO DIARIO DE LAS 8:00 PM (Motor de tráfico diario para todo el Perú) */}
+      {/* EL POZO DIARIO DE LAS 8:00 PM */}
       <section className="max-w-6xl mx-auto px-4 py-14">
         <div className="rounded-3xl bg-gradient-to-r from-emerald-800 to-[#0B1F3A] text-white p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-lg">
           <div className="lg:col-span-8 space-y-3">
@@ -399,7 +394,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* LOS 4 ACTORES DEL ECOSISTEMA (Cómo crecen y ganan todos) */}
+      {/* LOS 4 ACTORES DEL ECOSISTEMA */}
       <section id="ecosistema" className="max-w-6xl mx-auto px-4 pb-16 space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
