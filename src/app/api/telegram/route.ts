@@ -241,7 +241,26 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
-      await supabaseAdmin.from('benefits').update({ is_active: true }).eq('business_id', biz.id);
+      try {
+        await supabaseAdmin
+          .from('business_benefits')
+          .update({ is_active: true })
+          .eq('business_id', biz.id);
+      } catch {}
+
+      try {
+        await supabaseAdmin
+          .from('benefits')
+          .update({ is_active: true })
+          .eq('business_id', biz.id);
+      } catch {}
+
+      try {
+        await supabaseAdmin
+          .from('aliados_territoriales')
+          .update({ activo: true, verificado: true })
+          .eq('business_id', biz.id);
+      } catch {}
 
       await responderCallback(token, cb.id, `${biz.name} aprobado y visible`);
       await editarMensajeTelegram(
@@ -253,6 +272,14 @@ export async function POST(req: NextRequest) {
       );
     } else if (accion === 'rechazar_negocio' && id) {
       await supabaseAdmin.from('businesses').update({ status: 'rejected' }).eq('id', id);
+
+      try {
+        await supabaseAdmin
+          .from('aliados_territoriales')
+          .update({ activo: false, verificado: false })
+          .eq('business_id', id);
+      } catch {}
+
       await responderCallback(token, cb.id, 'Oficina / negocio rechazado');
       await editarMensajeTelegram(
         token,
