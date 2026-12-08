@@ -14,6 +14,14 @@ import {
 } from 'lucide-react';
 import { supabasePublic } from '@/lib/supabase/public';
 
+type BeneficioItem = {
+  id: string;
+  business_id: string;
+  title: string;
+  description: string | null;
+  is_active: boolean;
+};
+
 type NegocioAprobado = {
   id: string;
   name: string;
@@ -23,12 +31,7 @@ type NegocioAprobado = {
   address: string | null;
   whatsapp: string | null;
   status: string;
-  benefits?: {
-    id: string;
-    title: string;
-    description: string | null;
-    is_active: boolean;
-  }[];
+  benefits?: BeneficioItem[];
 };
 
 type TransportistaActivoHoy = {
@@ -54,7 +57,12 @@ function construirUrlWhatsApp(rawTelefono: string | null | undefined, mensaje: s
   if (!rawTelefono) return null;
   const digitos = rawTelefono.replace(/\D/g, '');
   if (!digitos) return null;
-  const numero = digitos.startsWith('51') && digitos.length >= 11 ? digitos.slice(0, 11) : digitos.length === 9 ? `51${digitos}` : digitos;
+  const numero =
+    digitos.startsWith('51') && digitos.length >= 11
+      ? digitos.slice(0, 11)
+      : digitos.length === 9
+        ? `51${digitos}`
+        : digitos;
   return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
 }
 
@@ -66,6 +74,7 @@ export default function DirectorioPage() {
   const [negocios, setNegocios] = useState<NegocioAprobado[]>([]);
   const [transportistasHoy, setTransportistasHoy] = useState<TransportistaActivoHoy[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
   useEffect(() => {
     const params =
@@ -77,14 +86,44 @@ export default function DirectorioPage() {
 
     async function cargarDirectorio() {
       setCargando(true);
+      setErrorCarga(null);
+
       try {
-        const { data: bizData } = await supabasePublic
+        const { data: bizData, error: errBiz } = await supabasePublic
           .from('businesses')
-          .select('id, name, slug, category, description, address, whatsapp, status, benefits(id, title, description, is_active)')
+          .select('id, name, slug, category, description, address, whatsapp, status')
           .eq('status', 'active')
           .order('created_at', { ascending: false });
 
-        setNegocios((bizData ?? []) as NegocioAprobado[]);
+        if (errBiz) {
+          setErrorCarga(errBiz.message);
+          setNegocios([]);
+        } else {
+          const listaBiz = (bizData ?? []) as NegocioAprobado[];
+          const idsBiz = listaBiz.map((b) => b.id);
+
+          const beneficiosPorNegocio: Record<string, BeneficioItem[]> = {};
+          if (idsBiz.length > 0) {
+            const { data: benData } = await supabasePublic
+              .from('business_benefits')
+              .select('id, business_id, title, description, is_active')
+              .in('business_id', idsBiz);
+
+            for (const ben of (benData ?? []) as BeneficioItem[]) {
+              if (!beneficiosPorNegocio[ben.business_id]) {
+                beneficiosPorNegocio[ben.business_id] = [];
+              }
+              beneficiosPorNegocio[ben.business_id].push(ben);
+            }
+          }
+
+          setNegocios(
+            listaBiz.map((b) => ({
+              ...b,
+              benefits: beneficiosPorNegocio[b.id] ?? [],
+            }))
+          );
+        }
 
         const hoy = fechaHoyLima();
         const { data: jornadasValidas } = await supabasePublic
@@ -109,6 +148,8 @@ export default function DirectorioPage() {
         } else {
           setTransportistasHoy([]);
         }
+      } catch (err) {
+        setErrorCarga(err instanceof Error ? err.message : 'Error al cargar el directorio.');
       } finally {
         setCargando(false);
       }
@@ -167,7 +208,12 @@ export default function DirectorioPage() {
           </Link>
         </header>
 
-        {/* Selector principal: Comercios/Oficinas vs Transporte Verificado Hoy */}
+        {errorCarga && (
+          <div className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 font-medium">
+            {errorCarga}
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-white border border-slate-200 p-1.5 shadow-sm">
           <button
             type="button"
@@ -196,7 +242,6 @@ export default function DirectorioPage() {
           </button>
         </div>
 
-        {/* Buscador y filtros */}
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -257,7 +302,8 @@ export default function DirectorioPage() {
           ) : (
             <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {negociosFiltrados.map((biz) => {
-                const beneficioActivo = biz.benefits?.find((b) => b.is_active) ?? biz.benefits?.[0];
+                const beneficioActivo =
+                  biz.benefits?.find((b) => b.is_active) ?? biz.benefits?.[0];
                 const waUrl = construirUrlWhatsApp(
                   biz.whatsapp,
                   `Hola ${biz.name}, vi su perfil en IDENTICARD.ME y quisiera consultar por su servicio y beneficios.`
@@ -349,8 +395,9 @@ export default function DirectorioPage() {
 
                     <h2 className="text-lg font-extrabold text-[#0B1F3A]">{uni.nombre_completo}</h2>
                     <p className="text-xs text-slate-600">
-                      Unidad: <strong className="capitalize">{uni.tipo_vehiculo.replace('_', ' ')}</strong> · Zona:{' '}
-                      <strong>{uni.zona_operacion}</strong>
+                      Unidad:{' '}
+                      <strong className="capitalize">{uni.tipo_vehiculo.replace('_', ' ')}</strong> ·
+                      Zona: <strong>{uni.zona_operacion}</strong>
                     </p>
                   </div>
 
