@@ -7,7 +7,6 @@ import {
   Store,
   Compass,
   QrCode,
-  Sparkles,
   Clock,
   CheckCircle2,
   ArrowRight,
@@ -48,62 +47,13 @@ const DESTINOS = [
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-[#FAF8F5] text-slate-900 selection:bg-orange-500 selection:text-white">
-      {/* Barra superior limpia y confiable */}
-      <header className="sticky top-0 z-30 bg-[#FAF8F5]/95 backdrop-blur border-b border-slate-200/80">
-        <div className="max-w-6xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-[#0B1F3A] flex items-center justify-center text-amber-400 shadow-sm">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <div>
-              <span className="font-extrabold tracking-tight text-lg text-[#0B1F3A] block leading-none">
-                IDENTICARD<span className="text-emerald-600">.ME</span>
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                Pasaporte Viajero Perú
-              </span>
-            </div>
-          </Link>
-
-          <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-slate-700">
-            <a href="#destinos" className="hover:text-[#0B1F3A] transition">
-              Destinos
-            </a>
-            <a href="#pasaportes" className="hover:text-[#0B1F3A] transition">
-              Pasaportes
-            </a>
-            <a href="#ecosistema" className="hover:text-[#0B1F3A] transition">
-              Comunidad
-            </a>
-            <Link href="/pozo" className="hover:text-emerald-700 transition">
-              Pozo 8:00 PM
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            <Link
-              href="/cuenta"
-              className="hidden sm:inline-flex px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-[#0B1F3A] transition"
-            >
-              Mi Pasaporte
-            </Link>
-            <Link
-              href="/participar"
-              className="px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-orange-600/20 transition"
-            >
-              Activar Ahora
-            </Link>
-          </div>
-        </div>
-      </header>
-
+    <main className="min-h-screen overflow-x-hidden bg-[#FAF8F5] text-slate-900 selection:bg-orange-500 selection:text-white">
       {/* HERO PRINCIPAL */}
       <section className="bg-[#0B1F3A] text-white relative overflow-hidden">
         <div className="max-w-6xl mx-auto px-4 py-12 md:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-7 space-y-6">
+          <div className="lg:col-span-7 space-y-6 min-w-0">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-amber-300 text-xs font-bold">
-              <MapPin className="w-3.5 h-3.5" />
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
               <span>Catacaos · Lobitos · Pimentel · Paracas y todo el Perú</span>
             </div>
 
@@ -113,10 +63,9 @@ export default function HomePage() {
             </h1>
 
             <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl">
-              Con tu <strong>Pasaporte Identicard</strong> accedes a descuentos reales en
-              restaurantes, hoteles y tours, llamas directo a{' '}
-              <strong>mototaxis y taxis verificados por QR</strong>, y participas todos los días
-              en el <strong>Pozo de las 8:00 PM</strong>.
+              Con tu <strong>Identicard</strong> accedes a descuentos reales en restaurantes,
+              hoteles y tours, llamas directo a <strong>mototaxis y taxis verificados por QR</strong>,
+              y participas todos los días en el <strong>Pozo de las 8:00 PM</strong>.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3.5 pt-1">
@@ -124,16 +73,16 @@ export default function HomePage() {
                 href="/participar"
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] hover:bg-orange-600 text-white font-extrabold px-6 py-4 text-base shadow-lg shadow-orange-600/30 transition"
               >
-                <QrCode className="w-5 h-5" />
-                <span>Obtener Pasaporte o Entrar al Pozo</span>
-                <ArrowRight className="w-4 h-4" />
+                <QrCode className="w-5 h-5 shrink-0" />
+                <span>Activar Mi Identicard o Entrar al Pozo</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </Link>
 
               <Link
                 href="/directorio"
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold px-6 py-4 text-base transition"
               >
-                <Compass className="w-5 h-5 text-emerald-400" />
+                <Compass className="w-5 h-5 text-emerald-400 shrink-0" />
                 <span>Explorar Comercios y Tours</span>
               </Link>
             </div>
@@ -141,7 +90,7 @@ export default function HomePage() {
             <div className="grid grid-cols-3 gap-4 pt-4 border-t border-white/10 text-xs sm:text-sm">
               <div>
                 <p className="font-extrabold text-amber-400 text-lg sm:text-xl">Desde S/ 15</p>
-                <p className="text-slate-300">Pase Turista 7 días</p>
+                <p className="text-slate-300">Identicard Turista 7 días</p>
               </div>
               <div>
                 <p className="font-extrabold text-emerald-400 text-lg sm:text-xl">100% QR</p>
@@ -154,16 +103,16 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 min-w-0">
             <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-[#102A4C] to-emerald-950 border border-white/20 p-6 sm:p-7 shadow-2xl space-y-5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-[11px] uppercase tracking-widest text-amber-300 font-bold">
-                    Pasaporte Digital Oficial
+                    Mi Identicard Digital
                   </p>
                   <h2 className="text-xl font-extrabold text-white">IDENTICARD.ME</h2>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold">
+                <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold shrink-0">
                   ACTIVO · PERÚ
                 </span>
               </div>
@@ -187,18 +136,18 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-white/10">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
                 <div>
-                  <p className="text-[11px] text-slate-400">Membresía Anual</p>
+                  <p className="text-[11px] text-slate-400">Identicard Anual</p>
                   <p className="text-2xl font-extrabold text-white">
                     S/ 60 <span className="text-xs font-normal text-slate-300">/ 365 días</span>
                   </p>
                 </div>
                 <Link
                   href="/participar"
-                  className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition"
+                  className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shrink-0"
                 >
-                  Activar mi Pasaporte
+                  Activar Mi Identicard
                 </Link>
               </div>
             </div>
@@ -214,7 +163,7 @@ export default function HomePage() {
               Rutas y Comunidades Activas
             </p>
             <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0B1F3A]">
-              Un solo pasaporte para disfrutar lo mejor de cada destino
+              Tu Identicard en cada destino para disfrutar lo mejor del lugar
             </h2>
           </div>
           <Link
@@ -252,15 +201,15 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* COMPARADOR DE PASAPORTES */}
-      <section id="pasaportes" className="bg-white border-y border-slate-200 py-14 px-4">
+      {/* COMPARADOR DE IDENTICARD */}
+      <section id="identicards" className="bg-white border-y border-slate-200 py-14 px-4">
         <div className="max-w-5xl mx-auto space-y-10">
           <div className="text-center max-w-2xl mx-auto space-y-2">
             <p className="text-xs font-extrabold uppercase tracking-wider text-amber-600">
               Para Viajeros y Vecinos
             </p>
             <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0B1F3A]">
-              Elige tu Pasaporte Identicard
+              Elige Tu Identicard
             </h2>
             <p className="text-sm text-slate-600">
               Ahorra desde tu primer consumo o traslado. Sin renovaciones ocultas ni letras
@@ -278,7 +227,7 @@ export default function HomePage() {
                   <span className="text-xs font-bold text-slate-500">Vigencia: 7 días</span>
                 </div>
                 <div>
-                  <h3 className="text-2xl font-extrabold text-[#0B1F3A]">Pase Turista</h3>
+                  <h3 className="text-2xl font-extrabold text-[#0B1F3A]">Identicard Turista</h3>
                   <p className="text-3xl font-extrabold text-slate-900 mt-2">
                     S/ 15 <span className="text-xs font-normal text-slate-500">pago único</span>
                   </p>
@@ -305,7 +254,7 @@ export default function HomePage() {
                 href="/participar"
                 className="w-full text-center rounded-2xl bg-[#0B1F3A] hover:bg-slate-800 text-white font-extrabold py-3.5 text-sm transition"
               >
-                Activar Pase Turista (S/ 15)
+                Activar Identicard Turista (S/ 15)
               </Link>
             </div>
 
@@ -318,7 +267,7 @@ export default function HomePage() {
                   <span className="text-xs font-bold text-emerald-700">365 días</span>
                 </div>
                 <div>
-                  <h3 className="text-2xl font-extrabold text-[#0B1F3A]">Pasaporte Anual</h3>
+                  <h3 className="text-2xl font-extrabold text-[#0B1F3A]">Identicard Anual</h3>
                   <p className="text-3xl font-extrabold text-slate-900 mt-2">
                     S/ 60{' '}
                     <span className="text-xs font-normal text-slate-500">
@@ -340,7 +289,7 @@ export default function HomePage() {
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <span>
-                      <strong>Gana S/ 20</strong> por cada amigo o turista que active su Pasaporte
+                      <strong>Gana S/ 20</strong> por cada amigo o turista que active su Identicard
                       Anual con tu código
                     </span>
                   </li>
@@ -351,7 +300,7 @@ export default function HomePage() {
                 href="/participar"
                 className="w-full text-center rounded-2xl bg-[#EA580C] hover:bg-orange-700 text-white font-extrabold py-3.5 text-sm shadow-md shadow-orange-600/20 transition"
               >
-                Obtener Pasaporte Anual (S/ 60)
+                Activar Identicard Anual (S/ 60)
               </Link>
             </div>
           </div>
@@ -412,8 +361,8 @@ export default function HomePage() {
             </div>
             <h3 className="font-extrabold text-lg text-[#0B1F3A]">1. Viajeros y Vecinos</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Activan su <strong>Pasaporte Identicard</strong> (S/ 15 turista o S/ 60 anual) para
-              ahorrar en cada parada y ganar S/ 20 por cada socio referido.
+              Activan su <strong>Identicard</strong> (S/ 15 turista o S/ 60 anual) para ahorrar en
+              cada parada y ganar S/ 20 por cada socio referido.
             </p>
           </div>
 
@@ -452,22 +401,22 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Pie de página */}
+      {/* Pie de página sin enlace público a /operacion */}
       <footer className="bg-[#0B1F3A] text-slate-400 py-8 px-4 text-xs">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>
-            <strong className="text-white">IDENTICARD.ME</strong> · Comunidad de Turismo,
-            Movilidad Verificada y Beneficios Locales.
+            <strong className="text-white">IDENTICARD.ME</strong> · Identicard Perú, Transporte
+            Verificado y Beneficios Locales.
           </p>
           <div className="flex items-center gap-4">
+            <Link href="/cuenta" className="hover:text-white transition">
+              Mi Identicard
+            </Link>
             <Link href="/pozo" className="hover:text-white transition">
               Pozo 8:00 PM
             </Link>
             <Link href="/directorio" className="hover:text-white transition">
               Directorio
-            </Link>
-            <Link href="/operacion" className="hover:text-white transition">
-              Operación
             </Link>
           </div>
         </div>

@@ -33,10 +33,152 @@ async function enviarAlertaTelegramIdenticard(
   }).catch(() => {});
 }
 
+async function resolverOwnerIdValido(candidatoId?: string | null): Promise<string | null> {
+  if (candidatoId) {
+    const { data: perfilDirecto } = await supabaseAdmin
+      .from('profiles')
+      .select('id')
+      .eq('id', candidatoId)
+      .maybeSingle();
+
+    if (perfilDirecto?.id) {
+      return String(perfilDirecto.id);
+    }
+  }
+
+  const { data: perfilFallback } = await supabaseAdmin
+    .from('profiles')
+    .select('id')
+    .limit(1)
+    .maybeSingle();
+
+  return perfilFallback?.id ? String(perfilFallback.id) : null;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { accion } = body;
+
+    if (accion === 'guardar_oficina_rol') {
+      const biz = body.business ?? {};
+      const name = String(biz.name ?? '').trim();
+      const category = String(biz.category ?? 'comercio').trim();
+      const slugBase = String(biz.slug ?? '')
+        .trim()
+        .toLowerCase();
+
+      if (!name) {
+        return NextResponse.json(
+          { ok: false, error: 'El nombre del negocio o unidad es obligatorio.' },
+          { status: 400 }
+        );
+      }
+
+      const ownerId = await resolverOwnerIdValido(biz.owner_id || null);
+      if (!ownerId) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              'No existe ningún registro en la tabla profiles para asignar owner_id. Crea al menos un usuario/perfil primero.',
+          },
+          { status: 400 }
+        );
+      }
+
+      const slugFinal =
+        slugBase ||
+        `${name
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 45)}-${Math.random().toString(36).slice(2, 6)}`;
+
+      const { data: businessCreado, error: errBiz } = await supabaseAdmin
+        .from('businesses')
+        .insert({
+          owner_id: ownerId,
+          name,
+          slug: slugFinal,
+          category,
+          description: biz.description ? String(biz.description).trim() : null,
+          address: biz.address ? String(biz.address).trim() : null,
+          whatsapp: biz.whatsapp ? String(biz.whatsapp).trim() : null,
+          status: biz.status || 'active',
+        })
+        .select()
+        .single();
+
+      if (errBiz || !businessCreado) {
+        return NextResponse.json(
+          { ok: false, error: errBiz?.message || 'No se pudo registrar en businesses.' },
+          { status: 400 }
+        );
+      }
+
+      let benefitCreado = null;
+      const benefit = body.benefit;
+      if (benefit && String(benefit.title ?? '').trim()) {
+        const { data: benData } = await supabaseAdmin
+          .from('business_benefits')
+          .insert({
+            business_id: businessCreado.id,
+            title: String(benefit.title).trim(),
+            description: benefit.description ? String(benefit.description).trim() : null,
+            terms: benefit.terms ? String(benefit.terms).trim() : null,
+            is_active: benefit.is_active !== false,
+          })
+          .select()
+          .single();
+
+        benefitCreado = benData ?? null;
+      }
+
+      const territorioTexto = String(
+        biz.district || biz.address || 'Catacaos'
+      ).trim();
+
+      const categoriaMapeada =
+        category === 'agencia' || category === 'guia' || category === 'eventos'
+          ? 'turismo'
+          : category === 'artesano'
+          ? 'comercio'
+          : category;
+
+      try {
+        await supabaseAdmin.from('aliados_territoriales').insert({
+          nombre_comercial: businessCreado.name,
+          categoria: categoriaMapeada,
+          territorio: territorioTexto || 'Catacaos',
+          direccion: businessCreado.address || territorioTexto || null,
+          beneficio_pasaporte:
+            benefitCreado?.title ||
+            businessCreado.description ||
+            'Beneficio y contacto directo disponible para socios y turistas',
+          activo: true,
+          verificado: true,
+        });
+      } catch {
+        // Si aliados_territoriales no aplica o falla, businesses ya quedó guardado
+      }
+
+      await enviarAlertaTelegramIdenticard(
+        `🏪 <b>IDENTICARD · Nueva Unidad en Directorio</b>\n` +
+          `• Nombre: <b>${businessCreado.name}</b>\n` +
+          `• Rubro/Oficina: <code>${businessCreado.category}</code> (${body.tipo_oficina || businessCreado.category})\n` +
+          `• Zona: ${businessCreado.address || 'No especificada'}\n` +
+          `• WhatsApp: ${businessCreado.whatsapp || 'Sin contacto'}\n` +
+          (benefitCreado ? `• Beneficio/Detalle: <i>${benefitCreado.title}</i>` : '')
+      );
+
+      return NextResponse.json({
+        ok: true,
+        data: { business: businessCreado, benefit: benefitCreado },
+      });
+    }
 
     if (accion === 'crear_ronda') {
       const { data, error } = await supabaseAdmin

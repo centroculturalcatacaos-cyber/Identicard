@@ -1,230 +1,373 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   MapPin,
-  Ticket,
-  ShieldCheck,
-  Sparkles,
-  BadgePercent,
+  Store,
+  Bike,
+  MessageCircle,
   CheckCircle2,
-  Compass,
+  ShieldCheck,
+  Search,
+  Sparkles,
 } from 'lucide-react';
 import { supabasePublic } from '@/lib/supabase/public';
-import type { AliadoTerritorial, CategoriaAliado } from '@/lib/types/identicard';
 
-const CATEGORIAS: { label: string; value: 'todas' | CategoriaAliado }[] = [
-  { label: 'Todos', value: 'todas' },
-  { label: 'Agencias y Tours', value: 'turismo' },
-  { label: 'Gastronomía', value: 'gastronomia' },
-  { label: 'Hospedajes', value: 'hospedaje' },
-  { label: 'Comercios', value: 'comercio' },
-  { label: 'Talleres / Repuestos', value: 'taller_repuestos' },
-  { label: 'Salud', value: 'salud' },
-];
+type NegocioAprobado = {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  description: string | null;
+  address: string | null;
+  whatsapp: string | null;
+  status: string;
+  benefits?: {
+    id: string;
+    title: string;
+    description: string | null;
+    is_active: boolean;
+  }[];
+};
 
-export default function DirectorioTerritorialPage() {
-  const [aliados, setAliados] = useState<AliadoTerritorial[]>([]);
-  const [categoria, setCategoria] = useState<'todas' | CategoriaAliado>('todas');
-  const [territorio, setTerritorio] = useState<string>('todos');
+type TransportistaActivoHoy = {
+  id: string;
+  nombre_completo: string;
+  tipo_vehiculo: string;
+  placa: string;
+  zona_operacion: string;
+  whatsapp: string;
+  fecha_jornada: string;
+};
+
+function fechaHoyLima(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function construirUrlWhatsApp(rawTelefono: string | null | undefined, mensaje: string): string | null {
+  if (!rawTelefono) return null;
+  const digitos = rawTelefono.replace(/\D/g, '');
+  if (!digitos) return null;
+  const numero = digitos.startsWith('51') && digitos.length >= 11 ? digitos.slice(0, 11) : digitos.length === 9 ? `51${digitos}` : digitos;
+  return `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`;
+}
+
+export default function DirectorioPage() {
+  const [vista, setVista] = useState<'comercios' | 'transporte'>('comercios');
+  const [categoriaFiltro, setCategoriaFiltro] = useState<string>('todos');
+  const [busqueda, setBusqueda] = useState('');
+
+  const [negocios, setNegocios] = useState<NegocioAprobado[]>([]);
+  const [transportistasHoy, setTransportistasHoy] = useState<TransportistaActivoHoy[]>([]);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
-    async function cargar() {
-      setCargando(true);
-      const { data } = await supabasePublic
-        .from('aliados_territoriales')
-        .select('*')
-        .eq('activo', true)
-        .order('nombre_comercial');
-      setAliados((data ?? []) as AliadoTerritorial[]);
-      setCargando(false);
+    const params =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const destinoQuery = params?.get('destino')?.trim();
+    if (destinoQuery) {
+      setBusqueda(destinoQuery);
     }
-    cargar();
+
+    async function cargarDirectorio() {
+      setCargando(true);
+      try {
+        const { data: bizData } = await supabasePublic
+          .from('businesses')
+          .select('id, name, slug, category, description, address, whatsapp, status, benefits(id, title, description, is_active)')
+          .eq('status', 'active')
+          .order('created_at', { ascending: false });
+
+        setNegocios((bizData ?? []) as NegocioAprobado[]);
+
+        const hoy = fechaHoyLima();
+        const { data: jornadasValidas } = await supabasePublic
+          .from('jornadas_transportista')
+          .select('transportista_id, fecha_jornada')
+          .eq('fecha_jornada', hoy)
+          .eq('estado_pago', 'validado');
+
+        const idsValidos = (jornadasValidas ?? []).map((j) => j.transportista_id);
+        if (idsValidos.length > 0) {
+          const { data: transpData } = await supabasePublic
+            .from('transportistas')
+            .select('id, nombre_completo, tipo_vehiculo, placa, zona_operacion, whatsapp')
+            .in('id', idsValidos)
+            .eq('activo', true);
+
+          const listaActivos: TransportistaActivoHoy[] = (transpData ?? []).map((t) => ({
+            ...t,
+            fecha_jornada: hoy,
+          }));
+          setTransportistasHoy(listaActivos);
+        } else {
+          setTransportistasHoy([]);
+        }
+      } finally {
+        setCargando(false);
+      }
+    }
+
+    cargarDirectorio();
   }, []);
 
-  const territoriosDisponibles = useMemo(() => {
-    const base = ['Catacaos', 'Lobitos', 'Pimentel', 'Paracas'];
-    const desdeDb = aliados
-      .map((a) => a.territorio?.trim())
-      .filter((t): t is string => Boolean(t));
-    return Array.from(new Set([...base, ...desdeDb]));
-  }, [aliados]);
+  const negociosFiltrados = negocios.filter((biz) => {
+    const coincideCat = categoriaFiltro === 'todos' || biz.category === categoriaFiltro;
+    const q = busqueda.trim().toLowerCase();
+    const coincideTexto =
+      !q ||
+      biz.name.toLowerCase().includes(q) ||
+      (biz.address ?? '').toLowerCase().includes(q) ||
+      (biz.description ?? '').toLowerCase().includes(q) ||
+      biz.category.toLowerCase().includes(q);
+    return coincideCat && coincideTexto;
+  });
 
-  const visibles = useMemo(() => {
-    return aliados.filter((item) => {
-      const matchCat = categoria === 'todas' || item.categoria === categoria;
-      const matchTerr =
-        territorio === 'todos' ||
-        (item.territorio &&
-          item.territorio.toLowerCase().includes(territorio.toLowerCase()));
-      return matchCat && matchTerr;
-    });
-  }, [aliados, categoria, territorio]);
+  const transporteFiltrado = transportistasHoy.filter((t) => {
+    const q = busqueda.trim().toLowerCase();
+    return (
+      !q ||
+      t.nombre_completo.toLowerCase().includes(q) ||
+      t.placa.toLowerCase().includes(q) ||
+      t.zona_operacion.toLowerCase().includes(q) ||
+      t.tipo_vehiculo.toLowerCase().includes(q)
+    );
+  });
 
   return (
-    <main className="min-h-screen bg-[#FAF8F5] text-slate-900 p-4 md:p-8">
-      <div className="max-w-5xl mx-auto space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
-          <div className="space-y-1">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-700"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Identicard.me · Circuito Territorial</span>
-            </Link>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-[#0B1F3A]">
-              Agencias, Gastronomía, Hospedajes y Comercios
+    <main className="min-h-screen overflow-x-hidden bg-[#FAF8F5] text-slate-900 px-4 py-8">
+      <div className="max-w-6xl mx-auto space-y-6">
+        <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-5">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+              <ShieldCheck className="w-4 h-4" />
+              Directorio Verificado · Identicard.me
+            </span>
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-[#0B1F3A]">
+              Comercios, Tours y Transporte Activo Hoy
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Presenta tu <strong>Pasaporte Identicard</strong> (S/ 15 turista · S/ 60 anual) y
-              recibe tu beneficio directo.
+            <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
+              Solo mostramos negocios y agencias aprobados, y motorizados con su jornada del día
+              validada para que viajes con confianza.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-            <Link
-              href="/participar"
-              className="px-3.5 py-2 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white font-extrabold flex items-center gap-1.5 shadow-sm transition"
-            >
-              <ShieldCheck className="w-4 h-4" />
-              Activar Pasaporte
-            </Link>
-            <Link
-              href="/cuenta"
-              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 font-bold text-[#0B1F3A] transition"
-            >
-              Mi Pasaporte
-            </Link>
-            <Link
-              href="/pozo"
-              className="px-3.5 py-2 rounded-xl bg-[#0B1F3A] hover:bg-slate-800 text-white font-bold flex items-center gap-1.5 transition"
-            >
-              <Ticket className="w-4 h-4 text-amber-400" />
-              Pozo 8:00 PM
-            </Link>
-          </div>
+          <Link
+            href="/cuenta?tab=oficinas"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0B1F3A] hover:bg-slate-800 text-white font-extrabold px-5 py-3 text-xs sm:text-sm transition shrink-0"
+          >
+            <Sparkles className="w-4 h-4 text-amber-400" />
+            <span>Registrar mi Oficina / Negocio</span>
+          </Link>
         </header>
 
-        {/* Filtro por destino / territorio */}
-        <section className="space-y-3">
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-600">
-            <Compass className="w-4 h-4 text-sky-700" />
-            <span>Destino o Ruta</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setTerritorio('todos')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
-                territorio === 'todos'
-                  ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-              }`}
-            >
-              Todos los destinos
-            </button>
-            {territoriosDisponibles.map((terr) => (
-              <button
-                key={terr}
-                type="button"
-                onClick={() => setTerritorio(terr)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
-                  territorio === terr
-                    ? 'bg-[#0B1F3A] text-white border-[#0B1F3A]'
-                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                {terr}
-              </button>
-            ))}
-          </div>
-        </section>
+        {/* Selector principal: Comercios/Oficinas vs Transporte Verificado Hoy */}
+        <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-white border border-slate-200 p-1.5 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setVista('comercios')}
+            className={`py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
+              vista === 'comercios'
+                ? 'bg-[#0B1F3A] text-white shadow'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <Store className="w-4 h-4 shrink-0" />
+            <span>Comercios, Tours y Oficinas ({negocios.length})</span>
+          </button>
 
-        {/* Filtro por rubro / categoría */}
-        <section className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {CATEGORIAS.map((cat) => (
-              <button
-                key={cat.value}
-                type="button"
-                onClick={() => setCategoria(cat.value)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition ${
-                  categoria === cat.value
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
+          <button
+            type="button"
+            onClick={() => setVista('transporte')}
+            className={`py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
+              vista === 'transporte'
+                ? 'bg-emerald-600 text-white shadow'
+                : 'text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <Bike className="w-4 h-4 shrink-0" />
+            <span>Transporte Activo Hoy ({transportistasHoy.length})</span>
+          </button>
+        </div>
+
+        {/* Buscador y filtros */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder={
+                vista === 'comercios'
+                  ? 'Buscar por destino (Catacaos, Lobitos...), local o beneficio...'
+                  : 'Buscar por placa, zona o tipo de unidad (mototaxi, moto, taxi)...'
+              }
+              className="w-full rounded-2xl bg-white border border-slate-300 pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+            />
           </div>
-        </section>
+
+          {vista === 'comercios' && (
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'todos', label: 'Todos' },
+                { id: 'comercio', label: 'Comercios' },
+                { id: 'agencia', label: 'Agencias' },
+                { id: 'eventos', label: 'Eventos' },
+                { id: 'artesano', label: 'Artesanos' },
+                { id: 'guia', label: 'Guías' },
+              ].map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setCategoriaFiltro(cat.id)}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
+                    categoriaFiltro === cat.id
+                      ? 'bg-[#EA580C] border-[#EA580C] text-white'
+                      : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {cargando ? (
-          <div className="rounded-3xl border border-slate-200 bg-white p-8 text-slate-500 text-sm">
-            Cargando circuito territorial...
+          <div className="rounded-3xl bg-white border border-slate-200 p-8 text-sm text-slate-500">
+            Cargando registros verificados...
           </div>
-        ) : visibles.length === 0 ? (
-          <div className="rounded-3xl border border-slate-200 bg-white p-7 text-slate-700 space-y-3 shadow-sm">
-            <p className="font-extrabold text-[#0B1F3A] text-base">
-              Aún no hay aliados registrados en este filtro.
-            </p>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Los negocios y agencias ingresan <strong>gratis</strong> ofreciendo un beneficio a
-              los portadores del Pasaporte Identicard. Puedes registrarlos en la tabla{' '}
-              <code className="px-1.5 py-0.5 rounded bg-slate-100">aliados_territoriales</code>{' '}
-              de Supabase o desde tu panel de operación.
-            </p>
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setCategoria('todas');
-                  setTerritorio('todos');
-                }}
-                className="px-4 py-2 rounded-xl bg-[#0B1F3A] text-white text-xs font-bold"
-              >
-                Ver todos los registros
-              </button>
+        ) : vista === 'comercios' ? (
+          negociosFiltrados.length === 0 ? (
+            <div className="rounded-3xl bg-white border border-slate-200 p-8 text-center space-y-3">
+              <p className="text-sm font-bold text-[#0B1F3A]">
+                Aún no hay comercios o destinos aprobados que coincidan con tu búsqueda.
+              </p>
+              <p className="text-xs text-slate-600">
+                Los nuevos registros pasan por validación antes de mostrarse al público.
+              </p>
             </div>
+          ) : (
+            <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {negociosFiltrados.map((biz) => {
+                const beneficioActivo = biz.benefits?.find((b) => b.is_active) ?? biz.benefits?.[0];
+                const waUrl = construirUrlWhatsApp(
+                  biz.whatsapp,
+                  `Hola ${biz.name}, vi su perfil en IDENTICARD.ME y quisiera consultar por su servicio y beneficios.`
+                );
+
+                return (
+                  <article
+                    key={biz.id}
+                    className="rounded-3xl bg-white border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold uppercase">
+                          {biz.category}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Verificado
+                        </span>
+                      </div>
+
+                      <h2 className="text-lg font-extrabold text-[#0B1F3A]">{biz.name}</h2>
+
+                      {biz.address && (
+                        <p className="text-xs text-slate-500 flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>{biz.address}</span>
+                        </p>
+                      )}
+
+                      {biz.description && (
+                        <p className="text-xs text-slate-600 leading-relaxed">{biz.description}</p>
+                      )}
+
+                      {beneficioActivo && (
+                        <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-950 font-semibold">
+                          Beneficio Identicard: {beneficioActivo.title}
+                        </div>
+                      )}
+                    </div>
+
+                    {waUrl && (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5 transition"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        <span>Contactar por WhatsApp</span>
+                      </a>
+                    )}
+                  </article>
+                );
+              })}
+            </section>
+          )
+        ) : transporteFiltrado.length === 0 ? (
+          <div className="rounded-3xl bg-white border border-slate-200 p-8 text-center space-y-2">
+            <p className="text-sm font-bold text-[#0B1F3A]">
+              No hay motorizados con jornada validada en este momento.
+            </p>
+            <p className="text-xs text-slate-600">
+              Los conductores aparecen aquí automáticamente cuando su aporte diario (S/ 3) está
+              validado en el sistema.
+            </p>
           </div>
         ) : (
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {visibles.map((item) => (
-              <article
-                key={item.id}
-                className="rounded-3xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm hover:shadow-md transition"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] uppercase font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
-                    {item.categoria.replace('_', ' ')} · {item.territorio}
-                  </span>
-                  {item.verificado && (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Verificado
-                    </span>
+          <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {transporteFiltrado.map((uni) => {
+              const waUrl = construirUrlWhatsApp(
+                uni.whatsapp,
+                `Hola ${uni.nombre_completo}, vi tu unidad ${uni.placa} activa hoy en IDENTICARD.ME y necesito un traslado en ${uni.zona_operacion}.`
+              );
+
+              return (
+                <article
+                  key={uni.id}
+                  className="rounded-3xl bg-white border border-emerald-200 p-5 shadow-sm flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-extrabold px-3 py-1 rounded-xl bg-[#0B1F3A] text-white">
+                        {uni.placa}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">
+                        ACTIVO HOY
+                      </span>
+                    </div>
+
+                    <h2 className="text-lg font-extrabold text-[#0B1F3A]">{uni.nombre_completo}</h2>
+                    <p className="text-xs text-slate-600">
+                      Unidad: <strong className="capitalize">{uni.tipo_vehiculo.replace('_', ' ')}</strong> · Zona:{' '}
+                      <strong>{uni.zona_operacion}</strong>
+                    </p>
+                  </div>
+
+                  {waUrl && (
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5 transition"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>Solicitar por WhatsApp</span>
+                    </a>
                   )}
-                </div>
-
-                <h2 className="text-lg font-extrabold text-[#0B1F3A]">{item.nombre_comercial}</h2>
-
-                <div className="flex items-start gap-2 rounded-2xl bg-emerald-50/80 border border-emerald-200/70 p-3 text-xs sm:text-sm text-emerald-900 font-semibold">
-                  <BadgePercent className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                  <span>{item.beneficio_pasaporte}</span>
-                </div>
-
-                {item.direccion && (
-                  <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>{item.direccion}</span>
-                  </p>
-                )}
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </section>
         )}
       </div>

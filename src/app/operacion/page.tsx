@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { Lock, KeyRound, ShieldAlert, MessageCircle, CheckCircle2 } from 'lucide-react';
 import { supabasePublic } from '@/lib/supabase/public';
 import type { Gremio, RondaSorteo, AporteRonda, OrigenEntrada } from '@/lib/types/identicard';
 
@@ -9,13 +10,47 @@ type AporteConEstado = AporteRonda & {
   estado_pago?: 'pendiente' | 'validado' | 'rechazado';
 };
 
+const STORAGE_ADMIN_KEY = 'identicard_admin_unlocked';
+const PIN_CORRECTO = process.env.NEXT_PUBLIC_ADMIN_OPERACION_PIN?.trim() || '2026';
+
+function limpiarTelefonoPeru(contacto?: string | null): string {
+  if (!contacto) return '';
+  const soloDigitos = contacto.replace(/\D/g, '');
+  if (!soloDigitos) return '';
+  if (soloDigitos.startsWith('51') && soloDigitos.length >= 11) {
+    return soloDigitos;
+  }
+  if (soloDigitos.length === 9) {
+    return `51${soloDigitos}`;
+  }
+  return soloDigitos;
+}
+
+function construirEnlaceWhatsApp(
+  contacto: string | null | undefined,
+  nombre: string,
+  detalle: string
+): string | null {
+  const telefono = limpiarTelefonoPeru(contacto);
+  if (!telefono) return null;
+  const texto = encodeURIComponent(
+    `Hola ${nombre}, te escribimos desde IDENTICARD.ME: ${detalle}. Revisa tu cuenta en https://www.identicard.me/cuenta`
+  );
+  return `https://wa.me/${telefono}?text=${texto}`;
+}
+
 export default function OperacionPage() {
+  const [autorizado, setAutorizado] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [errorPin, setErrorPin] = useState<string | null>(null);
+
   const [gremios, setGremios] = useState<Gremio[]>([]);
   const [rondas, setRondas] = useState<RondaSorteo[]>([]);
   const [rondaActivaId, setRondaActivaId] = useState('');
   const [aportes, setAportes] = useState<AporteConEstado[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [avisadosWhatsApp, setAvisadosWhatsApp] = useState<Record<string, boolean>>({});
 
   // Nueva ronda
   const [codigoRonda, setCodigoRonda] = useState('');
@@ -28,13 +63,38 @@ export default function OperacionPage() {
   const [origenEntrada, setOrigenEntrada] = useState<OrigenEntrada>('aporte_diario_s2');
   const [referenciaPago, setReferenciaPago] = useState('');
 
-  // Nuevo carnet anual (S/ 60, 33% = S/ 20 comisión)
+  // Nueva Identicard anual (S/ 60, 33% = S/ 20 comisión)
   const [codigoCarnet, setCodigoCarnet] = useState('');
   const [codigoRefPropio, setCodigoRefPropio] = useState('');
   const [nombreSocio, setNombreSocio] = useState('');
   const [telefonoSocio, setTelefonoSocio] = useState('');
   const [placaUnidad, setPlacaUnidad] = useState('');
   const [referidoPor, setReferidoPor] = useState('');
+
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem(STORAGE_ADMIN_KEY) === '1') {
+        setAutorizado(true);
+      }
+    } catch {
+      // Ignorar restricciones de almacenamiento
+    }
+  }, []);
+
+  function verificarPin(e: React.FormEvent) {
+    e.preventDefault();
+    if (pinInput.trim() === PIN_CORRECTO) {
+      setErrorPin(null);
+      setAutorizado(true);
+      try {
+        window.sessionStorage.setItem(STORAGE_ADMIN_KEY, '1');
+      } catch {
+        // Ignorar
+      }
+    } else {
+      setErrorPin('PIN de administración incorrecto.');
+    }
+  }
 
   async function cargarDatos() {
     const [{ data: gData }, { data: rData }] = await Promise.all([
@@ -64,9 +124,10 @@ export default function OperacionPage() {
   }
 
   useEffect(() => {
+    if (!autorizado) return;
     cargarDatos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rondaActivaId]);
+  }, [autorizado, rondaActivaId]);
 
   async function llamarApi(payload: Record<string, unknown>) {
     setStatusMsg(null);
@@ -127,7 +188,7 @@ export default function OperacionPage() {
     }
   }
 
-  async function handleActivarCarnet(e: React.FormEvent) {
+  async function handleActivarIdenticard(e: React.FormEvent) {
     e.preventDefault();
     const data = await llamarApi({
       accion: 'activar_carnet',
@@ -144,7 +205,7 @@ export default function OperacionPage() {
     if (data && Array.isArray(data) && data[0]) {
       const row = data[0];
       setStatusMsg(
-        `Carnet ${row.codigo_carnet} activado (365 días + 30 pases de pozo). Comisión generada: S/ ${Number(row.comision_generada).toFixed(2)}`
+        `Identicard ${row.codigo_carnet} activada (365 días + 30 pases de pozo). Comisión generada: S/ ${Number(row.comision_generada).toFixed(2)}`
       );
       setCodigoCarnet('');
       setCodigoRefPropio('');
@@ -170,6 +231,69 @@ export default function OperacionPage() {
     }
   }
 
+  function marcarWhatsAppEnviado(id: string, nombre: string) {
+    setAvisadosWhatsApp((prev) => ({ ...prev, [id]: true }));
+    setStatusMsg(`Aviso por WhatsApp preparado para ${nombre}.`);
+  }
+
+  if (!autorizado) {
+    return (
+      <main className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-3xl border border-slate-800 bg-slate-900 p-6 space-y-5 shadow-2xl">
+          <div className="flex items-center gap-2.5 text-amber-400">
+            <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
+              <Lock className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Acceso Restringido
+              </p>
+              <h1 className="text-lg font-extrabold text-white">Consola de Operación</h1>
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Uso exclusivo de administración para validar pagos, comercios, transportistas y rondas
+            del Pozo.
+          </p>
+
+          <form onSubmit={verificarPin} className="space-y-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1">
+                PIN de Administrador
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="Ingresa tu PIN"
+                  className="w-full rounded-xl bg-slate-950 border border-slate-700 pl-10 pr-4 py-2.5 text-sm text-white focus:border-emerald-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {errorPin && (
+              <p className="text-xs text-rose-300 flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>{errorPin}</span>
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-2.5 text-sm transition"
+            >
+              Ingresar a Operación
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
   const rondaActual = rondas.find((r) => r.id === rondaActivaId) || null;
   const totalRecaudado = Number(rondaActual?.total_recaudado ?? 0);
   const bolsaPremios = Number(rondaActual?.bolsa_premios ?? 0);
@@ -182,10 +306,10 @@ export default function OperacionPage() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div>
             <p className="text-xs uppercase tracking-wider text-emerald-400 font-semibold">
-              Identicard.me · Consola Operativa (Admin)
+              IDENTICARD.ME · Consola Operativa (Admin)
             </p>
             <h1 className="text-2xl md:text-3xl font-bold text-white">
-              Rondas, Validación de Pagos, Motorizados y Carnets
+              Rondas, Validación de Pagos, Motorizados e Identicard
             </h1>
           </div>
           <div className="flex items-center gap-2 text-sm">
@@ -193,7 +317,7 @@ export default function OperacionPage() {
               href="/cuenta"
               className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700"
             >
-              Cuenta Unificada
+              Mi Identicard
             </Link>
             <Link
               href="/pozo"
@@ -215,7 +339,6 @@ export default function OperacionPage() {
           </div>
         )}
 
-        {/* Indicadores internos de la ronda seleccionada (solo Admin) */}
         {rondaActual && (
           <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
@@ -245,7 +368,6 @@ export default function OperacionPage() {
           </section>
         )}
 
-        {/* Selector y cierre de ronda */}
         <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex-1 space-y-1">
@@ -312,7 +434,6 @@ export default function OperacionPage() {
           </form>
         </section>
 
-        {/* Formularios: Aporte Diario / Motorizado y Carnet Anual */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <form
             onSubmit={handleRegistrarAporte}
@@ -384,10 +505,10 @@ export default function OperacionPage() {
           </form>
 
           <form
-            onSubmit={handleActivarCarnet}
+            onSubmit={handleActivarIdenticard}
             className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3"
           >
-            <h2 className="text-lg font-bold text-white">Activar Carnet Anual (S/ 60)</h2>
+            <h2 className="text-lg font-bold text-white">Activar Identicard Anual (S/ 60)</h2>
             <p className="text-xs text-slate-400">
               365 días de beneficios + 30 pases de pozo + comisión de S/ 20 si hay promotor.
             </p>
@@ -398,7 +519,7 @@ export default function OperacionPage() {
                 required
                 value={codigoCarnet}
                 onChange={(e) => setCodigoCarnet(e.target.value)}
-                placeholder="Código carnet (ej. MEM-ZJ3AF-090)"
+                placeholder="Código Identicard (ej. MEM-ZJ3AF-090)"
                 className="rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white"
               />
               <input
@@ -450,12 +571,11 @@ export default function OperacionPage() {
               type="submit"
               className="w-full rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold py-2.5 text-sm transition"
             >
-              Activar Carnet y Calcular Comisión (S/ 20)
+              Activar Identicard y Calcular Comisión (S/ 20)
             </button>
           </form>
         </section>
 
-        {/* Tickets de la ronda seleccionada con validación de pago */}
         <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3">
           <h2 className="text-lg font-bold text-white">Tickets de la Ronda ({aportes.length})</h2>
           {aportes.length === 0 ? (
@@ -476,6 +596,13 @@ export default function OperacionPage() {
                 <tbody className="divide-y divide-slate-800">
                   {aportes.map((ap) => {
                     const estadoPago = ap.estado_pago || 'validado';
+                    const enlaceWa = construirEnlaceWhatsApp(
+                      ap.participante_contacto,
+                      ap.participante_nombre || 'participante',
+                      `tu ticket #${ap.numero_ticket} está ${estadoPago.toUpperCase()} en el Pozo de las 8:00 PM`
+                    );
+                    const yaAvisado = Boolean(avisadosWhatsApp[ap.id]);
+
                     return (
                       <tr key={ap.id}>
                         <td className="py-2.5 pr-4 font-mono text-emerald-400 font-bold">
@@ -497,7 +624,7 @@ export default function OperacionPage() {
                           </span>
                         </td>
                         <td className="py-2.5 pr-4">S/ {Number(ap.monto_pagado).toFixed(2)}</td>
-                        <td className="py-2.5 flex flex-wrap gap-1.5">
+                        <td className="py-2.5 flex flex-wrap items-center gap-1.5">
                           {estadoPago !== 'validado' && (
                             <button
                               type="button"
@@ -519,6 +646,34 @@ export default function OperacionPage() {
                             >
                               Rechazar
                             </button>
+                          )}
+                          {enlaceWa && (
+                            <a
+                              href={enlaceWa}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() =>
+                                marcarWhatsAppEnviado(
+                                  ap.id,
+                                  ap.participante_nombre || 'participante'
+                                )
+                              }
+                              className={`text-xs px-2.5 py-1 rounded-lg border inline-flex items-center gap-1 font-semibold ${
+                                yaAvisado
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                  : 'bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border-sky-500/30'
+                              }`}
+                            >
+                              {yaAvisado ? (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5" /> Avisado WA
+                                </>
+                              ) : (
+                                <>
+                                  <MessageCircle className="w-3.5 h-3.5" /> Avisar WA
+                                </>
+                              )}
+                            </a>
                           )}
                           {estadoPago === 'validado' &&
                             (ap.es_ganador ? (

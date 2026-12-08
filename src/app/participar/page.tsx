@@ -11,9 +11,9 @@ import {
   CheckCircle2,
   QrCode,
   ArrowRight,
-  Sparkles,
   Copy,
   Check,
+  KeyRound,
 } from 'lucide-react';
 import { supabasePublic } from '@/lib/supabase/public';
 import type { RondaSorteo } from '@/lib/types/identicard';
@@ -21,6 +21,27 @@ import type { RondaSorteo } from '@/lib/types/identicard';
 type Modalidad = 'pozo_s2' | 'motorizado_s3' | 'turista_s15' | 'carnet_s60';
 
 const PAGO_NUMERO = '955537731';
+const STORAGE_TEL_KEY = 'identicard_sesion_tel';
+const STORAGE_PIN_KEY = 'identicard_sesion_pin';
+
+function normalizarTelefono(raw: string): string {
+  const digitos = raw.replace(/\D/g, '');
+  if (!digitos) return '';
+  if (digitos.startsWith('51') && digitos.length >= 11) return digitos.slice(0, 11);
+  if (digitos.length === 9) return `51${digitos}`;
+  return digitos;
+}
+
+function guardarSesionLocal(telefono: string, pin: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    const telNorm = normalizarTelefono(telefono);
+    if (telNorm) window.localStorage.setItem(STORAGE_TEL_KEY, telNorm);
+    if (/^\d{4}$/.test(pin)) window.localStorage.setItem(STORAGE_PIN_KEY, pin);
+  } catch {
+    // Ignorar restricciones de storage
+  }
+}
 
 export default function ParticiparPage() {
   const [modalidad, setModalidad] = useState<Modalidad>('turista_s15');
@@ -29,6 +50,9 @@ export default function ParticiparPage() {
 
   const [nombre, setNombre] = useState('');
   const [contacto, setContacto] = useState('');
+  const [pinPersonal, setPinPersonal] = useState('');
+  const [tipoVehiculo, setTipoVehiculo] = useState('mototaxi');
+  const [zonaOperacion, setZonaOperacion] = useState('Catacaos');
   const [placa, setPlaca] = useState('');
   const [referidoPor, setReferidoPor] = useState('');
   const [referenciaPago, setReferenciaPago] = useState('');
@@ -37,6 +61,7 @@ export default function ParticiparPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [resultado, setResultado] = useState<{
     titulo: string;
+    estadoTexto: string;
     detalle: string;
     codigo: string;
     rutaVerificacion: string;
@@ -54,6 +79,15 @@ export default function ParticiparPage() {
       setRondaAbierta((rData?.[0] as RondaSorteo | undefined) ?? null);
     }
     cargarRonda();
+
+    try {
+      const telGuardado = window.localStorage.getItem(STORAGE_TEL_KEY);
+      const pinGuardado = window.localStorage.getItem(STORAGE_PIN_KEY);
+      if (telGuardado) setContacto(telGuardado.startsWith('51') ? telGuardado.slice(2) : telGuardado);
+      if (pinGuardado) setPinPersonal(pinGuardado);
+    } catch {
+      // Ignorar
+    }
   }, []);
 
   const etiquetaCategoria =
@@ -61,7 +95,7 @@ export default function ParticiparPage() {
       ? 'Motorizado (Mototaxi / Moto / Taxi)'
       : modalidad === 'pozo_s2'
         ? 'Participante Pozo Diario (8:00 PM)'
-        : 'Viajero / Pasaporte Identicard';
+        : 'Viajero / Identicard';
 
   function copiarNumero() {
     navigator.clipboard.writeText(PAGO_NUMERO);
@@ -73,9 +107,18 @@ export default function ParticiparPage() {
     e.preventDefault();
     setErrorMsg(null);
     setResultado(null);
+
+    if (!/^\d{4}$/.test(pinPersonal.trim())) {
+      setErrorMsg('Crea un PIN personal de 4 dígitos para entrar luego desde tu celular o laptop.');
+      return;
+    }
+
     setEnviando(true);
 
     try {
+      const telNorm = normalizarTelefono(contacto);
+      const pinLimpio = pinPersonal.trim();
+
       if (modalidad === 'carnet_s60' || modalidad === 'turista_s15') {
         const esAnual = modalidad === 'carnet_s60';
         const sufijo = Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -91,7 +134,7 @@ export default function ParticiparPage() {
             codigo_carnet: codigoCarnet,
             codigo_referido_propio: codigoRefPropio,
             nombre_completo: nombre.trim(),
-            telefono: contacto.trim(),
+            telefono: telNorm || contacto.trim(),
             placa_o_unidad: null,
             referido_por_codigo: referidoPor.trim() ? referidoPor.trim().toUpperCase() : null,
             monto_pagado: esAnual ? 60 : 15,
@@ -105,18 +148,33 @@ export default function ParticiparPage() {
 
         const json = await res.json();
         if (!res.ok || !json.ok) {
-          throw new Error(json.error || 'No se pudo activar el Pasaporte Identicard.');
+          throw new Error(json.error || 'No se pudo activar tu Identicard.');
         }
+
+        await fetch('/api/auth-pin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            accion: 'registrar_pin',
+            telefono: telNorm,
+            pin: pinLimpio,
+            nombre_completo: nombre.trim(),
+            codigo_carnet: codigoCarnet,
+          }),
+        });
+
+        guardarSesionLocal(telNorm, pinLimpio);
 
         setResultado({
           titulo: esAnual
-            ? '¡Solicitud de Pasaporte Anual Enviada!'
-            : '¡Solicitud de Pase Turista (7 Días) Enviada!',
+            ? '¡Identicard Anual Enviada a Validación!'
+            : '¡Identicard Turista (7 Días) Enviada a Validación!',
+          estadoTexto: 'En validación (enviado)',
           detalle: esAnual
-            ? `Queda activo en cuanto se valide tu pago. Incluye 365 días de beneficios, 30 jugadas al Pozo de las 8:00 PM y tu código ${codigoRefPropio} (ganas S/ 20 por referido).`
-            : `Queda activo en cuanto se valide tu pago. Vigente por 7 días con descuentos aliados, transporte verificado y 3 jugadas al Pozo de las 8:00 PM.`,
+            ? `Queda en estado "En validación (enviado)" hasta que se confirme tu pago. Al aprobarse, se activa por 365 días, 30 jugadas al Pozo y tu código ${codigoRefPropio} (S/ 20 por referido). Puedes verla en Mi Identicard con tu celular y PIN.`
+            : `Queda en estado "En validación (enviado)" hasta que se confirme tu pago. Al aprobarse, tendrás 7 días de beneficios, transporte verificado y 3 jugadas al Pozo. Puedes verla en Mi Identicard con tu celular y PIN.`,
           codigo: codigoCarnet,
-          rutaVerificacion: `/cuenta?codigo=${encodeURIComponent(codigoCarnet)}`,
+          rutaVerificacion: '/cuenta?tab=tarjeta',
         });
       } else {
         if (!rondaAbierta) {
@@ -126,8 +184,9 @@ export default function ParticiparPage() {
         }
 
         const esMotorizado = modalidad === 'motorizado_s3';
+        const placaLimpia = placa.trim().toUpperCase();
         const nombreFinal = esMotorizado
-          ? `${nombre.trim()} · Unidad ${placa.trim().toUpperCase()}`
+          ? `${nombre.trim()} · Unidad ${placaLimpia}`
           : nombre.trim();
 
         const res = await fetch('/api/operacion', {
@@ -137,7 +196,7 @@ export default function ParticiparPage() {
             accion: 'registrar_aporte',
             ronda_id: rondaAbierta.id,
             participante_nombre: nombreFinal,
-            participante_contacto: contacto.trim(),
+            participante_contacto: telNorm || contacto.trim(),
             origen_entrada: esMotorizado ? 'aporte_motorizado_s3' : 'aporte_diario_s2',
             referencia_pago: referenciaPago.trim() || null,
             requiere_validacion: true,
@@ -153,15 +212,44 @@ export default function ParticiparPage() {
         const fila = Array.isArray(json.data) ? json.data[0] : json.data;
         const ticketNum = fila?.numero_ticket ?? 'OK';
 
+        if (esMotorizado && placaLimpia) {
+          await supabasePublic.from('transportistas').upsert(
+            {
+              telefono_normalizado: telNorm,
+              whatsapp: telNorm,
+              nombre_completo: nombre.trim(),
+              tipo_vehiculo: tipoVehiculo,
+              placa: placaLimpia,
+              zona_operacion: zonaOperacion.trim() || 'Catacaos',
+              activo: true,
+            },
+            { onConflict: 'placa' }
+          );
+        }
+
+        await fetch('/api/auth-pin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            accion: 'registrar_pin',
+            telefono: telNorm,
+            pin: pinLimpio,
+            nombre_completo: nombre.trim(),
+          }),
+        });
+
+        guardarSesionLocal(telNorm, pinLimpio);
+
         setResultado({
           titulo: esMotorizado
-            ? '¡Unidad Enviada para Validación + Pozo 8:00 PM!'
-            : '¡Ticket Enviado para Validación · Pozo 8:00 PM!',
+            ? '¡Jornada de Motorizado Enviada a Validación!'
+            : '¡Ticket Enviado a Validación · Pozo 8:00 PM!',
+          estadoTexto: 'En validación (enviado)',
           detalle: esMotorizado
-            ? `Tu unidad (${placa.trim().toUpperCase()}) y tu ticket #${ticketNum} en la ronda ${rondaAbierta.codigo_ronda} se activan al confirmar el pago.`
-            : `Tu ticket #${ticketNum} en la ronda ${rondaAbierta.codigo_ronda} entra al sorteo de las 8:00 PM al confirmar el pago.`,
-          codigo: `TICKET #${ticketNum}`,
-          rutaVerificacion: '/pozo',
+            ? `Tu unidad (${placaLimpia}) y ticket #${ticketNum} están "En validación (enviado)". Solo cuando se valide tu pago aparecerás visible al público para recibir pasajeros en el directorio.`
+            : `Tu ticket #${ticketNum} en la ronda ${rondaAbierta.codigo_ronda} está "En validación (enviado)" y entra al sorteo de las 8:00 PM al confirmar el pago.`,
+          codigo: esMotorizado ? `${placaLimpia} · TICKET #${ticketNum}` : `TICKET #${ticketNum}`,
+          rutaVerificacion: esMotorizado ? '/cuenta?tab=transporte' : '/pozo',
         });
       }
     } catch (err) {
@@ -183,37 +271,13 @@ export default function ParticiparPage() {
   const qrPagoTexto = `PLIN-DALE|${PAGO_NUMERO}|IDENTICARD|${montoActual}|${contacto || 'VIAJERO'}`;
 
   return (
-    <main className="min-h-screen bg-[#FAF8F5] text-slate-900 px-4 py-6 md:py-10">
+    <main className="min-h-screen overflow-x-hidden bg-[#FAF8F5] text-slate-900 px-4 py-6 md:py-10">
       <div className="max-w-xl mx-auto space-y-6">
-        <header className="flex items-center justify-between border-b border-slate-200 pb-4">
-          <Link href="/" className="flex items-center gap-2 font-extrabold text-lg text-[#0B1F3A]">
-            <Sparkles className="w-5 h-5 text-emerald-600" />
-            <span>
-              IDENTICARD<span className="text-emerald-600">.ME</span>
-            </span>
-          </Link>
-          <div className="flex gap-2 text-xs font-bold">
-            <Link
-              href="/pozo"
-              className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-[#0B1F3A]"
-            >
-              Pozo 8:00 PM
-            </Link>
-            <Link
-              href="/directorio"
-              className="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-[#0B1F3A]"
-            >
-              Destinos
-            </Link>
-          </div>
-        </header>
-
-        {/* Selector de 4 modalidades */}
         <section className="space-y-3">
           <div className="text-center space-y-1">
             <h1 className="text-2xl font-extrabold text-[#0B1F3A]">Elige cómo participar hoy</h1>
             <p className="text-xs text-slate-600">
-              Activación desde tu celular · Sorteo diario a las 8:00 PM
+              Acceso en laptop y celular con tu número + PIN de 4 dígitos · Pozo 8:00 PM
             </p>
           </div>
 
@@ -236,7 +300,7 @@ export default function ParticiparPage() {
                   modalidad === 'turista_s15' ? 'text-amber-400' : 'text-sky-600'
                 }`}
               />
-              <span className="text-[11px] font-bold leading-tight">Pase Turista 7d</span>
+              <span className="text-[11px] font-bold leading-tight">Identicard Turista 7d</span>
               <span className="text-sm font-extrabold text-amber-500">S/ 15</span>
             </button>
 
@@ -258,7 +322,7 @@ export default function ParticiparPage() {
                   modalidad === 'carnet_s60' ? 'text-amber-400' : 'text-amber-600'
                 }`}
               />
-              <span className="text-[11px] font-bold leading-tight">Pasaporte Anual</span>
+              <span className="text-[11px] font-bold leading-tight">Identicard Anual</span>
               <span className="text-sm font-extrabold text-amber-500">S/ 60</span>
             </button>
 
@@ -309,14 +373,14 @@ export default function ParticiparPage() {
           <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs text-slate-700 leading-relaxed shadow-sm">
             {modalidad === 'turista_s15' && (
               <p>
-                <strong className="text-[#0B1F3A]">Pase Turista (7 días · S/ 15):</strong> Descuentos
-                en comercios, hoteles y tours + contacto con motorizados verificados +{' '}
+                <strong className="text-[#0B1F3A]">Identicard Turista (7 días · S/ 15):</strong>{' '}
+                Descuentos en comercios, hoteles y tours + contacto con motorizados verificados +{' '}
                 <strong>3 jugadas de cortesía</strong> al Pozo de las 8:00 PM.
               </p>
             )}
             {modalidad === 'carnet_s60' && (
               <p>
-                <strong className="text-[#0B1F3A]">Pasaporte Anual (365 días · S/ 60):</strong>{' '}
+                <strong className="text-[#0B1F3A]">Identicard Anual (365 días · S/ 60):</strong>{' '}
                 Beneficios todo el año en todos los destinos, <strong>30 jugadas al Pozo</strong> y{' '}
                 <strong>S/ 20 de comisión</strong> por cada socio que invites.
               </p>
@@ -324,23 +388,25 @@ export default function ParticiparPage() {
             {modalidad === 'pozo_s2' && (
               <p>
                 <strong className="text-emerald-700">Ticket Pozo 8:00 PM (S/ 2):</strong> Obtienes{' '}
-                <strong>1 ticket</strong> para el sorteo de hoy a las 8:00 PM. (Exclusivo para el
-                sorteo; para descuentos turísticos elige Pase Turista o Pasaporte Anual).
+                <strong>1 ticket</strong> para el sorteo de hoy a las 8:00 PM.
               </p>
             )}
             {modalidad === 'motorizado_s3' && (
               <p>
                 <strong className="text-sky-700">Motorizado (S/ 3 por día trabajado):</strong>{' '}
-                Activa tu unidad verificada en el directorio para recibir pasajeros e incluye{' '}
-                <strong>1 ticket automático al Pozo de las 8:00 PM</strong>.
+                Quedas guardado para renovar tu jornada diaria y, una vez validado tu pago, apareces
+                visible al público para recibir pasajeros + <strong>1 ticket al Pozo 8:00 PM</strong>.
               </p>
             )}
           </div>
         </section>
 
         {resultado ? (
-          <section className="rounded-3xl border border-emerald-300 bg-emerald-50 p-6 space-y-4 text-center">
-            <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
+          <section className="rounded-3xl border border-amber-300 bg-amber-50 p-6 space-y-4 text-center">
+            <CheckCircle2 className="w-12 h-12 text-amber-600 mx-auto" />
+            <span className="inline-block px-3 py-1 rounded-full bg-amber-200/80 text-amber-950 text-xs font-extrabold">
+              {resultado.estadoTexto}
+            </span>
             <div className="space-y-1">
               <h2 className="text-xl font-extrabold text-[#0B1F3A]">{resultado.titulo}</h2>
               <p className="font-mono text-lg font-extrabold text-emerald-700">
@@ -353,7 +419,7 @@ export default function ParticiparPage() {
                 href={resultado.rutaVerificacion}
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] hover:bg-orange-700 text-white font-extrabold py-3.5 text-sm transition"
               >
-                <span>Ver mi Constancia / Estado</span>
+                <span>Ir a Mi Identicard</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <button
@@ -361,7 +427,6 @@ export default function ParticiparPage() {
                 onClick={() => {
                   setResultado(null);
                   setNombre('');
-                  setContacto('');
                   setPlaca('');
                   setReferenciaPago('');
                 }}
@@ -397,18 +462,38 @@ export default function ParticiparPage() {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Celular o DNI
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={contacto}
-                  onChange={(e) => setContacto(e.target.value)}
-                  placeholder="Ej. 944123456"
-                  className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Celular (WhatsApp)
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={contacto}
+                    onChange={(e) => setContacto(e.target.value)}
+                    placeholder="Ej. 944123456"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1">
+                    <KeyRound className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>PIN personal (4 dígitos)</span>
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    pattern="\d{4}"
+                    required
+                    value={pinPersonal}
+                    onChange={(e) => setPinPersonal(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    placeholder="Ej. 1234"
+                    className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 font-mono tracking-widest focus:border-[#0B1F3A] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div>
@@ -419,18 +504,44 @@ export default function ParticiparPage() {
               </div>
 
               {modalidad === 'motorizado_s3' && (
-                <div>
-                  <label className="block text-xs font-bold text-sky-800 mb-1">
-                    Placa o Número de Unidad (obligatorio)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={placa}
-                    onChange={(e) => setPlaca(e.target.value)}
-                    placeholder="Ej. 4582-AB o Moto Lineal #12"
-                    className="w-full rounded-xl bg-sky-50/50 border border-sky-400 px-3.5 py-2.5 text-sm text-slate-900 uppercase focus:outline-none"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-sky-800 mb-1">Vehículo</label>
+                    <select
+                      value={tipoVehiculo}
+                      onChange={(e) => setTipoVehiculo(e.target.value)}
+                      className="w-full rounded-xl bg-sky-50/50 border border-sky-400 px-3 py-2.5 text-sm text-slate-900"
+                    >
+                      <option value="mototaxi">Mototaxi</option>
+                      <option value="moto_lineal">Moto lineal</option>
+                      <option value="taxi">Taxi / Auto</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-sky-800 mb-1">
+                      Placa / Unidad *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={placa}
+                      onChange={(e) => setPlaca(e.target.value)}
+                      placeholder="Ej. 4582-AB"
+                      className="w-full rounded-xl bg-sky-50/50 border border-sky-400 px-3 py-2.5 text-sm text-slate-900 uppercase focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-sky-800 mb-1">Destino / Zona</label>
+                    <input
+                      type="text"
+                      value={zonaOperacion}
+                      onChange={(e) => setZonaOperacion(e.target.value)}
+                      placeholder="Catacaos"
+                      className="w-full rounded-xl bg-sky-50/50 border border-sky-400 px-3 py-2.5 text-sm text-slate-900"
+                    />
+                  </div>
                 </div>
               )}
 
@@ -495,9 +606,9 @@ export default function ParticiparPage() {
               {enviando
                 ? 'Enviando...'
                 : modalidad === 'carnet_s60'
-                  ? 'Activar Pasaporte Anual (S/ 60)'
+                  ? 'Activar Identicard Anual (S/ 60)'
                   : modalidad === 'turista_s15'
-                    ? 'Activar Pase Turista 7 Días (S/ 15)'
+                    ? 'Activar Identicard Turista 7 Días (S/ 15)'
                     : modalidad === 'motorizado_s3'
                       ? 'Activar Motorizado + Pozo 8:00 PM (S/ 3)'
                       : 'Comprar Ticket Pozo 8:00 PM (S/ 2)'}
