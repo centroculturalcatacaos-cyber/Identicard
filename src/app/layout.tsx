@@ -15,9 +15,9 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'IDENTICARD.ME · Identicard Perú, Transporte Verificado y Pozo 8:00 PM',
+  title: 'IDENTICARD.ME · Identicard Perú, Comercios y Transporte Verificado',
   description:
-    'Activa tu Identicard, encuentra comercios, agencias y motorizados verificados por QR, y participa en el Pozo Diario de las 8:00 PM.',
+    'Activa tu Identicard y encuentra comercios, agencias, destinos y motorizados verificados con atención por WhatsApp y QR.',
 };
 
 export default function RootLayout({
