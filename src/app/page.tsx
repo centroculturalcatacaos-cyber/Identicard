@@ -2,7 +2,7 @@ import Link from 'next/link';
 import {
   ShieldCheck,
   MapPin,
-  Bike,
+  CarFront,
   Store,
   Compass,
   QrCode,
@@ -10,6 +10,7 @@ import {
   ArrowRight,
   BadgePercent,
   Users,
+  CarFront,
 } from 'lucide-react';
 
 const DESTINOS = [
@@ -121,7 +122,7 @@ export default function HomePage() {
                   <span>Descuentos directos en restaurantes, hoteles y negocios locales</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <Bike className="w-4 h-4 text-sky-400 shrink-0" />
+                  <CarFront className="w-4 h-4 text-sky-400 shrink-0" />
                   <span>Directorio de mototaxis, motos lineales y taxis verificados</span>
                 </div>
                 <div className="flex items-center gap-2.5">
@@ -325,9 +326,9 @@ export default function HomePage() {
 
           <div className="rounded-3xl bg-white border border-slate-200 p-6 space-y-3">
             <div className="w-11 h-11 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center">
-              <Bike className="w-6 h-6" />
+              <CarFront className="w-6 h-6" />
             </div>
-            <h3 className="font-extrabold text-lg text-[#0B1F3A]">2. Motorizados</h3>
+            <h3 className="font-extrabold text-lg text-[#0B1F3A]">2. Transporte</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Mototaxis, motos lineales y taxis se activan y obtienen su ficha de verificación, aparecen visibles para nuestra comunidad.
             </p>
