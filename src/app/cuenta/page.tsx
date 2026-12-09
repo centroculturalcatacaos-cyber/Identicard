@@ -282,6 +282,15 @@ export default function CuentaIdenticardPage() {
   const [detalleOficina, setDetalleOficina] = useState('');
   const [guardandoOficina, setGuardandoOficina] = useState(false);
 
+  function cambiarPestana(nuevaPestana: PestanaCuenta) {
+    setPestanaActiva(nuevaPestana);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', nuevaPestana);
+      window.history.replaceState({}, '', url.toString());
+    }
+  }
+
   function aplicarResumen(data: {
     telefono: string;
     carnet: CarnetConGremio | null;
@@ -500,32 +509,22 @@ export default function CuentaIdenticardPage() {
     try {
       const hoy = fechaHoyLima();
 
-      const { error: errJornada } = await supabasePublic
-        .from('jornadas_transportista')
-        .upsert(
-          {
-            transportista_id: unidad.id,
-            fecha_jornada: hoy,
-            monto_pagado: 3.0,
-            estado_pago: 'pendiente',
-          },
-          { onConflict: 'transportista_id,fecha_jornada' }
-        );
-
-      if (errJornada) {
-        throw new Error(errJornada.message || 'No se pudo registrar la jornada de hoy.');
-      }
-
-      await fetch('/api/operacion', {
+      const res = await fetch('/api/operacion', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          accion: 'notificar_jornada_transporte',
+          accion: 'registrar_jornada_transporte',
           transportista: unidad,
           fecha_jornada: hoy,
           monto_pagado: 3.0,
+          notificar_telegram: true,
         }),
-      }).catch(() => {});
+      });
+
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        throw new Error(json?.error || 'No se pudo registrar la jornada de hoy.');
+      }
 
       setAvisoOk(
         `Jornada de hoy enviada ("En validación") para la unidad ${unidad.placa}. Al aprobarse aparecerás visible en el directorio de transporte.`
@@ -681,7 +680,7 @@ export default function CuentaIdenticardPage() {
             <div className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-800 bg-slate-900/90 p-1.5">
               <button
                 type="button"
-                onClick={() => setPestanaActiva('tarjeta')}
+                onClick={() => cambiarPestana('tarjeta')}
                 className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
                   pestanaActiva === 'tarjeta'
                     ? 'bg-emerald-500 text-slate-950 shadow-sm'
@@ -694,7 +693,7 @@ export default function CuentaIdenticardPage() {
 
               <button
                 type="button"
-                onClick={() => setPestanaActiva('transporte')}
+                onClick={() => cambiarPestana('transporte')}
                 className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
                   pestanaActiva === 'transporte'
                     ? 'bg-cyan-400 text-slate-950 shadow-sm'
@@ -707,7 +706,7 @@ export default function CuentaIdenticardPage() {
 
               <button
                 type="button"
-                onClick={() => setPestanaActiva('oficinas')}
+                onClick={() => cambiarPestana('oficinas')}
                 className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition ${
                   pestanaActiva === 'oficinas'
                     ? 'bg-amber-400 text-slate-950 shadow-sm'
@@ -844,6 +843,9 @@ export default function CuentaIdenticardPage() {
                     <h2 className="text-xl font-extrabold text-white mt-1">
                       Mis Unidades y Estado de Hoy
                     </h2>
+                    <p className="text-[11px] font-mono text-slate-400 mt-0.5">
+                      Enlace directo: /cuenta?tab=transporte
+                    </p>
                   </div>
                   <Link
                     href="/participar"
