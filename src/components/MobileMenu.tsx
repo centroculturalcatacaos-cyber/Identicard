@@ -50,13 +50,6 @@ export function MobileMenu() {
             Comunidad
           </a>
           <Link
-            href="/pozo"
-            onClick={() => setAbierto(false)}
-            className="block w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
-          >
-            Pozo 8:00 PM
-          </Link>
-          <Link
             href="/directorio"
             onClick={() => setAbierto(false)}
             className="block w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
