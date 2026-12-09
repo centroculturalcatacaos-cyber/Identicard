@@ -1,24 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 
-function fechaHoyLimaISO(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Lima',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
-
-function normalizarTelefonoPeru(raw?: string | null): string {
-  if (!raw) return '';
-  const digitos = raw.replace(/\D/g, '');
-  if (!digitos) return '';
-  if (digitos.startsWith('51') && digitos.length >= 11) return digitos.slice(0, 11);
-  if (digitos.length === 9) return `51${digitos}`;
-  return digitos;
-}
-
 async function responderCallback(token: string, callbackQueryId: string, text: string) {
   await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
     method: 'POST',
@@ -65,111 +47,7 @@ export async function POST(req: NextRequest) {
     const messageId = cb.message.message_id;
     const textoBase = cb.message.text || '';
 
-    if (accion === 'validar_aporte' && id) {
-      const { data: aporte } = await supabaseAdmin
-        .from('aportes_ronda')
-        .select('id, ronda_id, numero_ticket, origen_entrada, participante_contacto, monto_pagado')
-        .eq('id', id)
-        .single();
-
-      if (aporte) {
-        await supabaseAdmin
-          .from('aportes_ronda')
-          .update({ estado_pago: 'validado' })
-          .eq('id', id);
-        await supabaseAdmin.rpc('recalcular_ronda_validada', { p_ronda_id: aporte.ronda_id });
-
-        // Si es jornada de motorizado (S/ 3/día), habilita la jornada del día de hoy
-        const telNorm = normalizarTelefonoPeru(aporte.participante_contacto);
-        if (aporte.origen_entrada === 'aporte_motorizado_s3' && telNorm) {
-          const { data: transp } = await supabaseAdmin
-            .from('transportistas')
-            .select('id')
-            .eq('telefono_normalizado', telNorm)
-            .limit(1)
-            .maybeSingle();
-
-          if (transp?.id) {
-            await supabaseAdmin.from('jornadas_transportista').upsert(
-              {
-                transportista_id: transp.id,
-                fecha_jornada: fechaHoyLimaISO(),
-                monto_pagado: Number(aporte.monto_pagado ?? 3),
-                estado_pago: 'validado',
-                aporte_ronda_id: aporte.id,
-              },
-              { onConflict: 'transportista_id,fecha_jornada' }
-            );
-          }
-        }
-
-        await responderCallback(token, cb.id, `Ticket #${aporte.numero_ticket} validado`);
-        await editarMensajeTelegram(
-          token,
-          chatId,
-          messageId,
-          textoBase,
-          '✅ PAGO VALIDADO · TICKET ACTIVO'
-        );
-      } else {
-        await responderCallback(token, cb.id, 'Ticket no encontrado');
-      }
-    } else if (accion === 'rechazar_aporte' && id) {
-      const { data: aporte } = await supabaseAdmin
-        .from('aportes_ronda')
-        .select(
-          'id, ronda_id, numero_ticket, carnet_id, origen_entrada, estado_pago, participante_contacto'
-        )
-        .eq('id', id)
-        .single();
-
-      if (aporte) {
-        if (
-          aporte.origen_entrada === 'pase_anual_30d' &&
-          aporte.carnet_id &&
-          aporte.estado_pago !== 'rechazado'
-        ) {
-          const { data: c } = await supabaseAdmin
-            .from('carnets')
-            .select('pases_pozo_restantes')
-            .eq('id', aporte.carnet_id)
-            .single();
-          if (c) {
-            await supabaseAdmin
-              .from('carnets')
-              .update({ pases_pozo_restantes: Number(c.pases_pozo_restantes ?? 0) + 1 })
-              .eq('id', aporte.carnet_id);
-          }
-        }
-
-        await supabaseAdmin
-          .from('aportes_ronda')
-          .update({ estado_pago: 'rechazado' })
-          .eq('id', id);
-        await supabaseAdmin.rpc('recalcular_ronda_validada', { p_ronda_id: aporte.ronda_id });
-
-        const telNorm = normalizarTelefonoPeru(aporte.participante_contacto);
-        if (aporte.origen_entrada === 'aporte_motorizado_s3' && telNorm) {
-          const { data: transp } = await supabaseAdmin
-            .from('transportistas')
-            .select('id')
-            .eq('telefono_normalizado', telNorm)
-            .limit(1)
-            .maybeSingle();
-
-          if (transp?.id) {
-            await supabaseAdmin
-              .from('jornadas_transportista')
-              .update({ estado_pago: 'rechazado' })
-              .eq('transportista_id', transp.id)
-              .eq('fecha_jornada', fechaHoyLimaISO());
-          }
-        }
-
-        await responderCallback(token, cb.id, `Ticket #${aporte.numero_ticket} rechazado`);
-        await editarMensajeTelegram(token, chatId, messageId, textoBase, '❌ PAGO RECHAZADO');
-      }
-    } else if (accion === 'validar_carnet' && id) {
+    if (accion === 'validar_carnet' && id) {
       const { data: carnet, error } = await supabaseAdmin
         .from('carnets')
         .select('id, codigo_carnet, referido_por_codigo, comision_pendiente, estado_pago')
@@ -205,6 +83,7 @@ export async function POST(req: NextRequest) {
           estado_pago: 'validado',
           estado_membresia: 'activo',
           comision_pendiente: 0,
+          pases_pozo_restantes: 0,
         })
         .eq('id', id);
 
@@ -223,6 +102,7 @@ export async function POST(req: NextRequest) {
           estado_pago: 'rechazado',
           estado_membresia: 'suspendido',
           comision_pendiente: 0,
+          pases_pozo_restantes: 0,
         })
         .eq('id', id);
 
