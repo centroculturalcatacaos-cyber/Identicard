@@ -581,13 +581,13 @@ export default function CuentaIdenticardPage() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div className="space-y-1">
             <p className="text-xs uppercase tracking-wider text-emerald-400 font-bold">
-              IDENTICARD.ME · Comunidad y Roles
+              Turismo Local · Asume un rol dentro de tu comunidad
             </p>
             <h1 className="text-2xl md:text-3xl font-extrabold text-white">
               {nombreUsuario ? `Hola, ${nombreUsuario} · Mi Comunidad` : 'Mi Comunidad'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
-              Regístrate gratis y gestiona desde aquí tu Identicard, Transporte Seguro u Oficina.
+              Regístrate y asume un rol dentro de tu comunidad. Apoya al Turismo Local.
             </p>
           </div>
 
@@ -700,7 +700,7 @@ export default function CuentaIdenticardPage() {
               {modoAcceso === 'registro' && (
                 <div>
                   <label className="block text-xs font-bold text-slate-300 mb-1">
-                    Tu nombre o nombre comercial
+                    Tu nombre
                   </label>
                   <input
                     type="text"
@@ -783,7 +783,7 @@ export default function CuentaIdenticardPage() {
                 }`}
               >
                 <CarFront className="w-4 h-4 shrink-0" />
-                <span>Transporte Seguro</span>
+                <span>Soy Transporte</span>
               </button>
 
               <button
@@ -796,7 +796,7 @@ export default function CuentaIdenticardPage() {
                 }`}
               >
                 <Building2 className="w-4 h-4 shrink-0" />
-                <span>Mis Oficinas</span>
+                <span>Otro Rol</span>
               </button>
             </div>
 
