@@ -63,7 +63,7 @@ export default function HomePage() {
             <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl">
               Con tu <strong>Identicard</strong> accedes a descuentos reales en restaurantes,
               hoteles y tours, y contactas directo a <strong>mototaxis, motos y taxis verificados</strong>{' '}
-              con atención por WhatsApp y QR.
+             taxis con atención por WhatsApp y QR.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3.5 pt-1">
@@ -92,11 +92,11 @@ export default function HomePage() {
               </div>
               <div>
                 <p className="font-extrabold text-emerald-400 text-lg sm:text-xl">100% QR</p>
-                <p className="text-slate-300">Unidades y locales reales</p>
+                <p className="text-slate-300">Explora comercios y tours con tu identicard.</p>
               </div>
               <div>
-                <p className="font-extrabold text-sky-300 text-lg sm:text-xl">S/ 3 / día</p>
-                <p className="text-slate-300">Jornada de transporte activo</p>
+                <p className="font-extrabold text-sky-300 text-lg sm:text-xl">Comunidad</p>
+                <p className="text-slate-300">El turismo local depende de nosotros mismos</p>
               </div>
             </div>
           </div>
@@ -118,11 +118,11 @@ export default function HomePage() {
               <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2.5 text-xs text-slate-200">
                 <div className="flex items-center gap-2.5">
                   <BadgePercent className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>Descuentos directos en picanterías, hoteles y artesanías</span>
+                  <span>Descuentos directos en restaurantes, hoteles y negocios locales</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Bike className="w-4 h-4 text-sky-400 shrink-0" />
-                  <span>Directorio de mototaxis, motos y taxis verificados</span>
+                  <span>Directorio de mototaxis, motos lineales y taxis verificados</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Compass className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -210,8 +210,7 @@ export default function HomePage() {
               Elige Tu Identicard
             </h2>
             <p className="text-sm text-slate-600">
-              Ahorra desde tu primer consumo o traslado. Sin renovaciones ocultas ni letras
-              pequeñas.
+            Queremos que los viajeros y residentes puedan disfrutar de los mejores lugares y servicios locales con facilidades.
             </p>
           </div>
 
@@ -330,8 +329,7 @@ export default function HomePage() {
             </div>
             <h3 className="font-extrabold text-lg text-[#0B1F3A]">2. Motorizados</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Mototaxis, motos lineales y taxis activan su ficha verificada por{' '}
-              <strong>S/ 3 el día trabajado</strong> para aparecer visibles y recibir pasajeros.
+              Mototaxis, motos lineales y taxis se activan y obtienen su ficha de verificación, aparecen visibles para nuestra comunidad.
             </p>
           </div>
 
@@ -341,8 +339,8 @@ export default function HomePage() {
             </div>
             <h3 className="font-extrabold text-lg text-[#0B1F3A]">3. Negocios Locales</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Ingresan <strong>gratis</strong> ofreciendo un beneficio real y validado para socios y
-              visitantes del circuito turístico.
+              Ingresan <strong>a nuestra comunidad</strong> ofreciendo un beneficio a nuestros socios y
+              visitantes, integrando parte del circuito turístico que promovemos.
             </p>
           </div>
 
@@ -352,8 +350,8 @@ export default function HomePage() {
             </div>
             <h3 className="font-extrabold text-lg text-[#0B1F3A]">4. Agencias y Guías</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Publican sus rutas, tours y experiencias sin costo fijo, conectando directo con
-              viajeros activos en Catacaos, Lobitos, Pimentel y Paracas.
+              Son parte de nuestra comunidad, quienes ofrecen sus rutas, tours y experiencias, conectando directo con
+              viajeros en Catacaos, Lobitos, Pimentel, Paracas y cualquier destino.
             </p>
           </div>
         </div>
