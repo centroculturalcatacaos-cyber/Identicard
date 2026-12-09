@@ -261,6 +261,82 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, data });
     }
 
+    if (accion === 'registrar_jornada_transporte') {
+      const uni = body.transportista ?? {};
+      const placaLimpia = String(uni.placa ?? '').trim().toUpperCase();
+      const nombreMot = String(uni.nombre_completo ?? '').trim();
+      const fechaJornada = String(body.fecha_jornada || new Date().toISOString().slice(0, 10));
+      const monto = Number(body.monto_pagado ?? 3);
+      const telNorm = normalizarTelefonoPeru(uni.telefono_normalizado || uni.whatsapp || null);
+      const whatsappLimpio = String(uni.whatsapp || telNorm || '').trim() || null;
+
+      if (!placaLimpia || !nombreMot) {
+        return NextResponse.json(
+          { ok: false, error: 'Nombre del conductor y placa son obligatorios.' },
+          { status: 400 }
+        );
+      }
+
+      const { data: unidadGuardada, error: errUnidad } = await supabaseAdmin
+        .from('transportistas')
+        .upsert(
+          {
+            telefono_normalizado: telNorm || String(uni.whatsapp ?? '').trim(),
+            whatsapp: whatsappLimpio,
+            nombre_completo: nombreMot,
+            tipo_vehiculo: String(uni.tipo_vehiculo || 'mototaxi').trim(),
+            placa: placaLimpia,
+            zona_operacion: String(uni.zona_operacion || 'Catacaos').trim(),
+            activo: true,
+          },
+          { onConflict: 'placa' }
+        )
+        .select('id, telefono_normalizado, whatsapp, nombre_completo, tipo_vehiculo, placa, zona_operacion')
+        .single();
+
+      if (errUnidad || !unidadGuardada) {
+        return NextResponse.json(
+          { ok: false, error: errUnidad?.message || 'No se pudo registrar la unidad de transporte.' },
+          { status: 400 }
+        );
+      }
+
+      const { error: errJornada } = await supabaseAdmin
+        .from('jornadas_transportista')
+        .upsert(
+          {
+            transportista_id: unidadGuardada.id,
+            fecha_jornada: fechaJornada,
+            monto_pagado: monto,
+            estado_pago: 'pendiente',
+          },
+          { onConflict: 'transportista_id,fecha_jornada' }
+        );
+
+      if (errJornada) {
+        return NextResponse.json(
+          { ok: false, error: errJornada.message || 'No se pudo registrar la jornada.' },
+          { status: 400 }
+        );
+      }
+
+      if (body.notificar_telegram !== false) {
+        await enviarAlertaTelegramIdenticard(
+          `🛵 <b>IDENTICARD · Jornada Transporte (${fechaJornada})</b>\n` +
+            `• Conductor: <b>${unidadGuardada.nombre_completo}</b>\n` +
+            `• Unidad/Placa: <code>${unidadGuardada.placa}</code> (${unidadGuardada.tipo_vehiculo})\n` +
+            `• Zona: ${unidadGuardada.zona_operacion || 'No especificada'}\n` +
+            `• WhatsApp: ${unidadGuardada.whatsapp || unidadGuardada.telefono_normalizado || 'Sin contacto'}\n` +
+            `• Aporte jornada: <b>S/ ${monto.toFixed(2)}</b> · Ref: <code>${body.referencia_pago || 'sin ref.'}</code> · Estado: <b>PENDIENTE</b>`
+        );
+      }
+
+      return NextResponse.json({
+        ok: true,
+        data: { transportista: unidadGuardada, fecha_jornada: fechaJornada },
+      });
+    }
+
     if (accion === 'notificar_jornada_transporte') {
       const uni = body.transportista ?? {};
       const fechaJornada = String(body.fecha_jornada || new Date().toISOString().slice(0, 10));

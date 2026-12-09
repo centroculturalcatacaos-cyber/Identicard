@@ -14,7 +14,6 @@ import {
   Check,
   KeyRound,
 } from 'lucide-react';
-import { supabasePublic } from '@/lib/supabase/public';
 
 type Modalidad = 'motorizado_s3' | 'turista_s15' | 'carnet_s60';
 
@@ -178,49 +177,32 @@ export default function ParticiparPage() {
         }
 
         const hoy = fechaHoyLima();
-        const unidadData = {
-          telefono_normalizado: telNorm,
-          whatsapp: telNorm || contacto.trim(),
-          nombre_completo: nombre.trim(),
-          tipo_vehiculo: tipoVehiculo,
-          placa: placaLimpia,
-          zona_operacion: zonaOperacion.trim() || 'Catacaos',
-          activo: true,
-        };
 
-        const { data: unidadGuardada, error: errUnidad } = await supabasePublic
-          .from('transportistas')
-          .upsert(unidadData, { onConflict: 'placa' })
-          .select('id, telefono_normalizado, whatsapp, nombre_completo, tipo_vehiculo, placa, zona_operacion')
-          .maybeSingle();
-
-        if (errUnidad) {
-          throw new Error(errUnidad.message || 'No se pudo registrar tu unidad de transporte.');
-        }
-
-        if (unidadGuardada?.id) {
-          await supabasePublic.from('jornadas_transportista').upsert(
-            {
-              transportista_id: unidadGuardada.id,
-              fecha_jornada: hoy,
-              monto_pagado: 3.0,
-              estado_pago: 'pendiente',
-            },
-            { onConflict: 'transportista_id,fecha_jornada' }
-          );
-        }
-
-        await fetch('/api/operacion', {
+        const resTransp = await fetch('/api/operacion', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            accion: 'notificar_jornada_transporte',
-            transportista: unidadGuardada || unidadData,
+            accion: 'registrar_jornada_transporte',
+            transportista: {
+              telefono_normalizado: telNorm,
+              whatsapp: telNorm || contacto.trim(),
+              nombre_completo: nombre.trim(),
+              tipo_vehiculo: tipoVehiculo,
+              placa: placaLimpia,
+              zona_operacion: zonaOperacion.trim() || 'Catacaos',
+              activo: true,
+            },
             fecha_jornada: hoy,
             monto_pagado: 3.0,
             referencia_pago: referenciaPago.trim() || null,
+            notificar_telegram: true,
           }),
-        }).catch(() => {});
+        });
+
+        const jsonTransp = await resTransp.json();
+        if (!resTransp.ok || !jsonTransp.ok) {
+          throw new Error(jsonTransp.error || 'No se pudo registrar tu unidad de transporte.');
+        }
 
         await fetch('/api/auth-pin', {
           method: 'POST',
