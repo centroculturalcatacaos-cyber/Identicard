@@ -94,6 +94,15 @@ type ConfigOficina = {
 const STORAGE_TEL_KEY = 'identicard_sesion_tel';
 const STORAGE_PIN_KEY = 'identicard_sesion_pin';
 
+function fechaHoyLima(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
 function normalizarTelefono(raw: string): string {
   const digitos = raw.replace(/\D/g, '');
   if (!digitos) return '';
@@ -259,7 +268,6 @@ export default function CuentaIdenticardPage() {
   const [negocios, setNegocios] = useState<NegocioItem[]>([]);
 
   const [cargando, setCargando] = useState(true);
-  const [canjeandoPase, setCanjeandoPase] = useState(false);
   const [renovandoJornadaId, setRenovandoJornadaId] = useState<string | null>(null);
   const [mostrarQR, setMostrarQR] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -490,115 +498,43 @@ export default function CuentaIdenticardPage() {
     setAvisoOk(null);
 
     try {
-      const { data: rondas } = await supabasePublic
-        .from('rondas_sorteo')
-        .select('id, codigo_ronda')
-        .eq('estado', 'abierta')
-        .order('created_at', { ascending: false })
-        .limit(1);
+      const hoy = fechaHoyLima();
 
-      const rondaActiva = rondas?.[0];
-      if (!rondaActiva) {
-        throw new Error('No hay una ronda del pozo abierta en este momento.');
+      const { error: errJornada } = await supabasePublic
+        .from('jornadas_transportista')
+        .upsert(
+          {
+            transportista_id: unidad.id,
+            fecha_jornada: hoy,
+            monto_pagado: 3.0,
+            estado_pago: 'pendiente',
+          },
+          { onConflict: 'transportista_id,fecha_jornada' }
+        );
+
+      if (errJornada) {
+        throw new Error(errJornada.message || 'No se pudo registrar la jornada de hoy.');
       }
 
-      const res = await fetch('/api/operacion', {
+      await fetch('/api/operacion', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          accion: 'registrar_aporte',
-          ronda_id: rondaActiva.id,
-          participante_nombre: `${unidad.nombre_completo} · Unidad ${unidad.placa}`,
-          participante_contacto: unidad.whatsapp || unidad.telefono_normalizado,
-          origen_entrada: 'aporte_motorizado_s3',
-          requiere_validacion: true,
-          notificar_telegram: true,
-        }),
-      });
-
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || 'No se pudo enviar la renovación de jornada.');
-      }
-
-      const hoy = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'America/Lima',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).format(new Date());
-
-      await supabasePublic.from('jornadas_transportista').upsert(
-        {
-          transportista_id: unidad.id,
+          accion: 'notificar_jornada_transporte',
+          transportista: unidad,
           fecha_jornada: hoy,
           monto_pagado: 3.0,
-          estado_pago: 'pendiente',
-        },
-        { onConflict: 'transportista_id,fecha_jornada' }
-      );
+        }),
+      }).catch(() => {});
 
       setAvisoOk(
-        `Jornada de hoy enviada ("En validación") para la unidad ${unidad.placa}. Al validarse tu pago aparecerás visible al público.`
+        `Jornada de hoy enviada ("En validación") para la unidad ${unidad.placa}. Al aprobarse aparecerás visible en el directorio de transporte.`
       );
       await refrescarCuenta();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Error al renovar jornada.');
     } finally {
       setRenovandoJornadaId(null);
-    }
-  }
-
-  async function canjearPasePozo() {
-    if (!carnet || carnet.pases_pozo_restantes <= 0) return;
-    setCanjeandoPase(true);
-    setErrorMsg(null);
-    setAvisoOk(null);
-
-    try {
-      const { data: rondas } = await supabasePublic
-        .from('rondas_sorteo')
-        .select('id, codigo_ronda')
-        .eq('estado', 'abierta')
-        .order('created_at', { ascending: false })
-        .limit(1);
-
-      const rondaActiva = rondas?.[0];
-      if (!rondaActiva) {
-        throw new Error('No hay una ronda del pozo abierta en este momento.');
-      }
-
-      const res = await fetch('/api/operacion', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          accion: 'registrar_aporte',
-          ronda_id: rondaActiva.id,
-          carnet_id: carnet.id,
-          gremio_id: carnet.gremio_id || null,
-          participante_nombre: carnet.nombre_completo,
-          participante_contacto: carnet.telefono || carnet.email || carnet.codigo_carnet,
-          origen_entrada: 'pase_anual_30d',
-          monto_pagado: 0,
-          requiere_validacion: true,
-          notificar_telegram: true,
-        }),
-      });
-
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
-        throw new Error(json.error || 'No se pudo canjear el pase.');
-      }
-
-      const fila = Array.isArray(json.data) ? json.data[0] : json.data;
-      setAvisoOk(
-        `Pase enviado a validación: Ticket #${fila?.numero_ticket ?? 'OK'} en la ronda ${rondaActiva.codigo_ronda}.`
-      );
-      await refrescarCuenta();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Error al canjear pase.');
-    } finally {
-      setCanjeandoPase(false);
     }
   }
 
@@ -812,7 +748,8 @@ export default function CuentaIdenticardPage() {
                   <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-5 space-y-3">
                     <p className="text-sm text-slate-300">
                       Aún no tienes una Identicard vinculada a este número. Activa tu Identicard
-                      Turista (7 días · S/ 15) o Identicard Anual (365 días · S/ 60).
+                      Turista (7 días · S/ 15) o Identicard Anual (365 días · S/ 60) para acceder
+                      a descuentos y beneficios en comercios aliados.
                     </p>
                     <Link
                       href="/participar"
@@ -830,7 +767,7 @@ export default function CuentaIdenticardPage() {
                           {carnet.codigo_carnet}
                         </p>
                         <p className="text-xs text-emerald-300">
-                          {carnet.pases_pozo_restantes} jugadas de cortesía al Pozo · Vence{' '}
+                          Membresía de beneficios y descuentos · Vence{' '}
                           {carnet.fecha_vencimiento_anual}
                         </p>
                         {estaEnValidacionTarjeta && (
@@ -860,19 +797,6 @@ export default function CuentaIdenticardPage() {
                         </p>
                       </div>
                     </div>
-
-                    {carnet.pases_pozo_restantes > 0 && estaValidadaTarjeta && (
-                      <button
-                        type="button"
-                        disabled={canjeandoPase}
-                        onClick={canjearPasePozo}
-                        className="w-full rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-50 border border-emerald-500/40 text-emerald-200 font-semibold py-2.5 text-xs transition"
-                      >
-                        {canjeandoPase
-                          ? 'Canjeando jugada...'
-                          : 'Usar 1 Jugada de Cortesía en el Pozo de Hoy (8:00 PM)'}
-                      </button>
-                    )}
 
                     {mostrarQR && (
                       <div className="rounded-2xl bg-white p-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-slate-950">
@@ -933,8 +857,8 @@ export default function CuentaIdenticardPage() {
                   <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-5 space-y-3">
                     <p className="text-sm text-slate-300">
                       Aún no tienes una unidad registrada con este número. Activa tu jornada por{' '}
-                      <strong>S/ 3/día</strong> para aparecer al público al validarse tu pago y
-                      entrar al Pozo de las 8:00 PM.
+                      <strong>S/ 3/día</strong> para aparecer en el directorio verificado al
+                      validarse tu pago.
                     </p>
                     <Link
                       href="/participar"
@@ -985,7 +909,7 @@ export default function CuentaIdenticardPage() {
                               ? 'Tu unidad está validada hoy y visible al público para recibir pasajeros.'
                               : enValidacionHoy
                                 ? 'Tu jornada de hoy está en validación. No se muestra al público hasta aprobarse.'
-                                : 'Renueva tu jornada diaria por S/ 3 para aparecer hoy al público y entrar al Pozo 8:00 PM.'}
+                                : 'Renueva tu jornada diaria por S/ 3 para aparecer hoy en el directorio de transporte.'}
                           </p>
 
                           {!visiblePublicoHoy && !enValidacionHoy && (

@@ -203,135 +203,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (accion === 'crear_ronda') {
-      const { data, error } = await supabaseAdmin
-        .from('rondas_sorteo')
-        .insert({
-          codigo_ronda: String(body.codigo_ronda).trim().toUpperCase(),
-          tipo_ronda: body.tipo_ronda === 'jueves_estelar' ? 'jueves_estelar' : 'pozo_diario',
-          fecha_ronda: body.fecha_ronda || new Date().toISOString().slice(0, 10),
-          pct_premios: Number(body.pct_premios ?? 70),
-          pct_operacion: Number(body.pct_operacion ?? 20),
-          pct_bmh: Number(body.pct_bmh ?? 10),
-          estado: 'abierta',
-        })
-        .select()
-        .single();
-
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      return NextResponse.json({ ok: true, data });
-    }
-
-    if (accion === 'registrar_aporte') {
-      const requiereValidacion = Boolean(body.requiere_validacion);
-      const estadoInicial = requiereValidacion ? 'pendiente' : 'validado';
-
-      const { data, error } = await supabaseAdmin.rpc('registrar_aporte_ronda', {
-        p_ronda_id: body.ronda_id,
-        p_carnet_id: body.carnet_id || null,
-        p_gremio_id: body.gremio_id || null,
-        p_participante_nombre: body.participante_nombre || null,
-        p_participante_contacto: body.participante_contacto || null,
-        p_origen_entrada: body.origen_entrada || 'aporte_diario_s2',
-        p_monto_pagado:
-          body.monto_pagado !== undefined && body.monto_pagado !== null && body.monto_pagado !== ''
-            ? Number(body.monto_pagado)
-            : null,
-        p_referencia_pago: body.referencia_pago || null,
-        p_estado_pago: estadoInicial,
-      });
-
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      const fila = Array.isArray(data) ? data[0] : data;
-
-      if (body.notificar_telegram) {
-        const botones: BotonTelegram[] | undefined = fila?.id
-          ? [
-              { text: '✅ Aceptar Pago', callback_data: `validar_aporte:${fila.id}` },
-              { text: '❌ Rechazar', callback_data: `rechazar_aporte:${fila.id}` },
-            ]
-          : undefined;
-
-        await enviarAlertaTelegramIdenticard(
-          `🎟️ <b>IDENTICARD · Ticket Pozo 8:00 PM (${estadoInicial.toUpperCase()})</b>\n` +
-            `• Ticket: <b>#${fila?.numero_ticket ?? '?'}</b>\n` +
-            `• Participante: <b>${body.participante_nombre || 'Participante'}</b> (${body.participante_contacto || 'sin dato'})\n` +
-            `• Modalidad: ${body.origen_entrada || 'aporte_diario_s2'}\n` +
-            `• Pago Plin/Dale (955537731) · Ref: <code>${body.referencia_pago || 'sin ref.'}</code>`,
-          botones
-        );
-      }
-
-      return NextResponse.json({ ok: true, data });
-    }
-
-    if (accion === 'validar_aporte') {
-      const { data: aporte, error: errFetch } = await supabaseAdmin
-        .from('aportes_ronda')
-        .select('id, ronda_id')
-        .eq('id', body.aporte_id)
-        .single();
-
-      if (errFetch || !aporte) {
-        return NextResponse.json({ error: 'Ticket no encontrado' }, { status: 404 });
-      }
-
-      const { data, error } = await supabaseAdmin
-        .from('aportes_ronda')
-        .update({ estado_pago: 'validado' })
-        .eq('id', body.aporte_id)
-        .select()
-        .single();
-
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      await supabaseAdmin.rpc('recalcular_ronda_validada', { p_ronda_id: aporte.ronda_id });
-      return NextResponse.json({ ok: true, data });
-    }
-
-    if (accion === 'rechazar_aporte') {
-      const { data: aporte, error: errFetch } = await supabaseAdmin
-        .from('aportes_ronda')
-        .select('id, ronda_id, carnet_id, origen_entrada, estado_pago')
-        .eq('id', body.aporte_id)
-        .single();
-
-      if (errFetch || !aporte) {
-        return NextResponse.json({ error: 'Ticket no encontrado' }, { status: 404 });
-      }
-
-      if (
-        aporte.origen_entrada === 'pase_anual_30d' &&
-        aporte.carnet_id &&
-        aporte.estado_pago !== 'rechazado'
-      ) {
-        const { data: c } = await supabaseAdmin
-          .from('carnets')
-          .select('pases_pozo_restantes')
-          .eq('id', aporte.carnet_id)
-          .single();
-        if (c) {
-          await supabaseAdmin
-            .from('carnets')
-            .update({ pases_pozo_restantes: Number(c.pases_pozo_restantes ?? 0) + 1 })
-            .eq('id', aporte.carnet_id);
-        }
-      }
-
-      const { data, error } = await supabaseAdmin
-        .from('aportes_ronda')
-        .update({ estado_pago: 'rechazado' })
-        .eq('id', body.aporte_id)
-        .select()
-        .single();
-
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-
-      await supabaseAdmin.rpc('recalcular_ronda_validada', { p_ronda_id: aporte.ronda_id });
-      return NextResponse.json({ ok: true, data });
-    }
-
     if (accion === 'activar_carnet') {
       const monto = Number(body.monto_pagado ?? 60);
       const requiereValidacion = Boolean(body.requiere_validacion);
@@ -354,10 +225,7 @@ export async function POST(req: NextRequest) {
           body.dias_vigencia !== undefined && body.dias_vigencia !== null
             ? Number(body.dias_vigencia)
             : null,
-        p_pases_pozo:
-          body.pases_pozo !== undefined && body.pases_pozo !== null
-            ? Number(body.pases_pozo)
-            : null,
+        p_pases_pozo: 0,
         p_estado_pago: estadoInicial,
       });
 
@@ -366,7 +234,7 @@ export async function POST(req: NextRequest) {
       if (telNorm) {
         await supabaseAdmin
           .from('carnets')
-          .update({ telefono_normalizado: telNorm })
+          .update({ telefono_normalizado: telNorm, pases_pozo_restantes: 0 })
           .eq('codigo_carnet', codigoCarnetNorm);
       }
 
@@ -393,30 +261,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, data });
     }
 
-    if (accion === 'cerrar_ronda') {
-      await supabaseAdmin.rpc('recalcular_ronda_validada', { p_ronda_id: body.ronda_id });
-      const { data, error } = await supabaseAdmin.rpc('cerrar_y_calcular_ronda', {
-        p_ronda_id: body.ronda_id,
-        p_marcar_como: body.marcar_como || 'cerrada',
-      });
+    if (accion === 'notificar_jornada_transporte') {
+      const uni = body.transportista ?? {};
+      const fechaJornada = String(body.fecha_jornada || new Date().toISOString().slice(0, 10));
+      const monto = Number(body.monto_pagado ?? 3);
 
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      return NextResponse.json({ ok: true, data });
-    }
+      await enviarAlertaTelegramIdenticard(
+        `🛵 <b>IDENTICARD · Jornada Transporte (${fechaJornada})</b>\n` +
+          `• Conductor: <b>${uni.nombre_completo || 'Motorizado'}</b>\n` +
+          `• Unidad/Placa: <code>${uni.placa || 'S/P'}</code> (${uni.tipo_vehiculo || 'unidad'})\n` +
+          `• Zona: ${uni.zona_operacion || 'No especificada'}\n` +
+          `• WhatsApp: ${uni.whatsapp || uni.telefono_normalizado || 'Sin contacto'}\n` +
+          `• Aporte jornada: <b>S/ ${monto.toFixed(2)}</b> · Estado: <b>PENDIENTE</b>`
+      );
 
-    if (accion === 'marcar_ganador') {
-      const { data, error } = await supabaseAdmin
-        .from('aportes_ronda')
-        .update({
-          es_ganador: Boolean(body.es_ganador ?? true),
-          premio_asignado: Number(body.premio_asignado ?? 0),
-        })
-        .eq('id', body.aporte_id)
-        .select()
-        .single();
-
-      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-      return NextResponse.json({ ok: true, data });
+      return NextResponse.json({ ok: true });
     }
 
     return NextResponse.json({ error: 'Acción no reconocida' }, { status: 400 });
