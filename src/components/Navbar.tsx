@@ -41,7 +41,7 @@ export function Navbar() {
             href="/cuenta"
             className="hidden md:inline-flex px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-[#0B1F3A] transition whitespace-nowrap"
           >
-            Mi Identicard
+            Mi Comunidad
           </Link>
           <Link
             href="/participar"
@@ -69,7 +69,7 @@ export function Navbar() {
             onClick={() => setAbierto(false)}
             className="block w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm font-extrabold text-[#0B1F3A] hover:bg-slate-50"
           >
-            Mi Identicard
+            Mi Comunidad
           </Link>
           <Link
             href="/directorio"

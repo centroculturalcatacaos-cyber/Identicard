@@ -17,7 +17,7 @@ const geistMono = localFont({
 export const metadata: Metadata = {
   title: 'IDENTICARD.ME · Identicard Perú, Comercios y Transporte Verificado',
   description:
-    'Activa tu Identicard y encuentra comercios, agencias, destinos y motorizados verificados con atención por WhatsApp y QR.',
+    'Activa tu Identicard y encuentra comercios, agencias, destinos y transporte verificado con atención por WhatsApp y QR.',
 };
 
 export default function RootLayout({

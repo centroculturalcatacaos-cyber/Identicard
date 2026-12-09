@@ -26,29 +26,29 @@ export function MobileMenu() {
             onClick={() => setAbierto(false)}
             className="block w-full px-4 py-3 rounded-xl bg-white border border-slate-200 text-sm font-extrabold text-[#0B1F3A] hover:bg-slate-50"
           >
-            Mi Identicard
+            Mi Comunidad
           </Link>
-          <a
-            href="#destinos"
+          <Link
+            href="/#destinos"
             onClick={() => setAbierto(false)}
             className="block w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
           >
             Destinos
-          </a>
-          <a
-            href="#identicards"
+          </Link>
+          <Link
+            href="/#identicards"
             onClick={() => setAbierto(false)}
             className="block w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
           >
             Planes
-          </a>
-          <a
-            href="#ecosistema"
+          </Link>
+          <Link
+            href="/#ecosistema"
             onClick={() => setAbierto(false)}
             className="block w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
           >
             Comunidad
-          </a>
+          </Link>
           <Link
             href="/directorio"
             onClick={() => setAbierto(false)}

@@ -25,8 +25,14 @@ function fechaHoyLima(): string {
   }).format(new Date());
 }
 
-async function cargarResumenCuenta(telefonoNorm: string) {
+async function cargarResumenCuenta(telefonoNorm: string, nombreCuenta?: string | null) {
   const hoy = fechaHoyLima();
+
+  const { data: cuenta } = await supabaseAdmin
+    .from('cuentas_acceso')
+    .select('nombre_completo')
+    .eq('telefono_normalizado', telefonoNorm)
+    .maybeSingle();
 
   const { data: carnets } = await supabaseAdmin
     .from('carnets')
@@ -70,6 +76,7 @@ async function cargarResumenCuenta(telefonoNorm: string) {
 
   return {
     telefono: telefonoNorm,
+    nombre: nombreCuenta || cuenta?.nombre_completo || carnetPrincipal?.nombre_completo || null,
     carnet: carnetPrincipal,
     totalReferidos,
     transportistas: transportistas ?? [],
@@ -84,6 +91,7 @@ export async function POST(req: NextRequest) {
     const accion = String(body.accion || 'login');
     const telefonoNorm = normalizarTelefono(body.telefono);
     const pin = String(body.pin || '').trim();
+    const nombreLimpio = body.nombre_completo ? String(body.nombre_completo).trim() : null;
 
     if (!telefonoNorm || telefonoNorm.length < 9) {
       return NextResponse.json(
@@ -112,11 +120,42 @@ export async function POST(req: NextRequest) {
       .eq('telefono_normalizado', telefonoNorm)
       .maybeSingle();
 
-    if (!cuentaExistente) {
+    if (accion === 'registro_comunidad') {
+      if (cuentaExistente) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              'Este número de celular ya está registrado en Mi Comunidad. Cambia a "Ya tengo cuenta" e ingresa con tu PIN.',
+          },
+          { status: 409 }
+        );
+      }
+
+      if (!nombreLimpio) {
+        return NextResponse.json(
+          { ok: false, error: 'Ingresa tu nombre para crear tu acceso gratuito en Mi Comunidad.' },
+          { status: 400 }
+        );
+      }
+
       const { error: errInsert } = await supabaseAdmin.from('cuentas_acceso').insert({
         telefono_normalizado: telefonoNorm,
         pin_hash: pinDigest,
-        nombre_completo: body.nombre_completo ? String(body.nombre_completo).trim() : null,
+        nombre_completo: nombreLimpio,
+      });
+
+      if (errInsert) {
+        return NextResponse.json(
+          { ok: false, error: errInsert.message || 'No se pudo crear tu cuenta.' },
+          { status: 400 }
+        );
+      }
+    } else if (!cuentaExistente) {
+      const { error: errInsert } = await supabaseAdmin.from('cuentas_acceso').insert({
+        telefono_normalizado: telefonoNorm,
+        pin_hash: pinDigest,
+        nombre_completo: nombreLimpio,
       });
 
       if (errInsert) {
@@ -124,13 +163,6 @@ export async function POST(req: NextRequest) {
           { ok: false, error: errInsert.message || 'No se pudo crear la cuenta con PIN.' },
           { status: 400 }
         );
-      }
-
-      if (body.codigo_carnet) {
-        await supabaseAdmin
-          .from('carnets')
-          .update({ telefono_normalizado: telefonoNorm })
-          .eq('codigo_carnet', String(body.codigo_carnet).trim().toUpperCase());
       }
     } else if (accion !== 'registrar_pin') {
       if (cuentaExistente.pin_hash !== pinDigest) {
@@ -144,9 +176,7 @@ export async function POST(req: NextRequest) {
         .from('cuentas_acceso')
         .update({
           pin_hash: pinDigest,
-          nombre_completo: body.nombre_completo
-            ? String(body.nombre_completo).trim()
-            : cuentaExistente.nombre_completo,
+          nombre_completo: nombreLimpio || cuentaExistente.nombre_completo,
           updated_at: new Date().toISOString(),
         })
         .eq('telefono_normalizado', telefonoNorm);
@@ -159,7 +189,10 @@ export async function POST(req: NextRequest) {
         .eq('codigo_carnet', String(body.codigo_carnet).trim().toUpperCase());
     }
 
-    const resumen = await cargarResumenCuenta(telefonoNorm);
+    const resumen = await cargarResumenCuenta(
+      telefonoNorm,
+      nombreLimpio || cuentaExistente?.nombre_completo || null
+    );
     return NextResponse.json({ ok: true, data: resumen });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Error de autenticación.';

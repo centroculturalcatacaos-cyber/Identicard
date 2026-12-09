@@ -8,7 +8,7 @@ import {
   Users,
   Store,
   QrCode,
-  Bike,
+  CarFront,
   Lock,
   CheckCircle2,
   Share2,
@@ -22,6 +22,7 @@ import {
   LogOut,
   Clock,
   RefreshCw,
+  UserPlus,
 } from 'lucide-react';
 import { supabasePublic } from '@/lib/supabase/public';
 import type { Carnet } from '@/lib/types/identicard';
@@ -254,11 +255,14 @@ const OFICINAS_ROL: ConfigOficina[] = [
 export default function CuentaIdenticardPage() {
   const [pestanaActiva, setPestanaActiva] = useState<PestanaCuenta>('tarjeta');
 
-  // Login por celular + PIN de 4 dígitos
+  // Acceso Mi Comunidad (Registro gratuito o Ingreso con PIN)
+  const [modoAcceso, setModoAcceso] = useState<'registro' | 'login'>('registro');
+  const [nombreRegistroInput, setNombreRegistroInput] = useState('');
   const [telefonoInput, setTelefonoInput] = useState('');
   const [pinInput, setPinInput] = useState('');
   const [sesionActiva, setSesionActiva] = useState(false);
   const [telefonoVerificado, setTelefonoVerificado] = useState('');
+  const [nombreUsuario, setNombreUsuario] = useState<string | null>(null);
 
   // Datos consolidados de la cuenta
   const [carnet, setCarnet] = useState<CarnetConGremio | null>(null);
@@ -293,6 +297,7 @@ export default function CuentaIdenticardPage() {
 
   function aplicarResumen(data: {
     telefono: string;
+    nombre?: string | null;
     carnet: CarnetConGremio | null;
     totalReferidos: number;
     transportistas: TransportistaItem[];
@@ -300,6 +305,7 @@ export default function CuentaIdenticardPage() {
     negocios: NegocioItem[];
   }) {
     setTelefonoVerificado(data.telefono);
+    setNombreUsuario(data.nombre ?? null);
     setSesionActiva(true);
     setCarnet(data.carnet);
     setTotalReferidos(data.totalReferidos ?? 0);
@@ -311,7 +317,13 @@ export default function CuentaIdenticardPage() {
     }
   }
 
-  async function autenticarConPin(telRaw: string, pinRaw: string, silencioso = false) {
+  async function autenticarConPin(
+    telRaw: string,
+    pinRaw: string,
+    silencioso = false,
+    esRegistro = false,
+    nombreNuevo = ''
+  ) {
     const telNorm = normalizarTelefono(telRaw);
     const pinLimpio = pinRaw.trim();
 
@@ -319,6 +331,12 @@ export default function CuentaIdenticardPage() {
       if (!silencioso) {
         setErrorMsg('Ingresa tu número de celular y tu PIN personal de 4 dígitos.');
       }
+      setCargando(false);
+      return;
+    }
+
+    if (esRegistro && !nombreNuevo.trim()) {
+      setErrorMsg('Escribe tu nombre para crear tu acceso gratuito en Mi Comunidad.');
       setCargando(false);
       return;
     }
@@ -333,9 +351,10 @@ export default function CuentaIdenticardPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          accion: 'login',
+          accion: esRegistro ? 'registro_comunidad' : 'login',
           telefono: telNorm,
           pin: pinLimpio,
+          nombre_completo: esRegistro ? nombreNuevo.trim() : undefined,
         }),
       });
       const json = await res.json();
@@ -358,7 +377,7 @@ export default function CuentaIdenticardPage() {
       aplicarResumen(json.data);
     } catch {
       if (!silencioso) {
-        setErrorMsg('Error de conexión al cargar tu Identicard.');
+        setErrorMsg('Error de conexión al cargar Mi Comunidad.');
       }
     } finally {
       setCargando(false);
@@ -379,6 +398,7 @@ export default function CuentaIdenticardPage() {
     }
     setSesionActiva(false);
     setPinInput('');
+    setNombreUsuario(null);
     setCarnet(null);
     setTransportistas([]);
     setJornadasHoy([]);
@@ -527,7 +547,7 @@ export default function CuentaIdenticardPage() {
       }
 
       setAvisoOk(
-        `Jornada de hoy enviada ("En validación") para la unidad ${unidad.placa}. Al aprobarse aparecerás visible en el directorio de transporte.`
+        `Jornada de hoy enviada ("En validación") para la unidad ${unidad.placa}. Al aprobarse aparecerás visible en el directorio de transporte seguro.`
       );
       await refrescarCuenta();
     } catch (err) {
@@ -561,13 +581,13 @@ export default function CuentaIdenticardPage() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div className="space-y-1">
             <p className="text-xs uppercase tracking-wider text-emerald-400 font-bold">
-              IDENTICARD.ME · Mi Identicard
+              IDENTICARD.ME · Comunidad y Roles
             </p>
             <h1 className="text-2xl md:text-3xl font-extrabold text-white">
-              Mi Identicard y Oficinas
+              {nombreUsuario ? `Hola, ${nombreUsuario} · Mi Comunidad` : 'Mi Comunidad'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
-              Accede desde tu laptop o celular con tu número de WhatsApp y PIN de 4 dígitos.
+              Regístrate gratis y gestiona desde aquí tu Identicard, Transporte Seguro u Oficina.
             </p>
           </div>
 
@@ -605,29 +625,94 @@ export default function CuentaIdenticardPage() {
 
         {cargando ? (
           <div className="rounded-3xl border border-slate-800 bg-slate-900 p-8 text-slate-400">
-            Cargando Mi Identicard...
+            Cargando Mi Comunidad...
           </div>
         ) : !sesionActiva ? (
           <section className="max-w-md mx-auto rounded-3xl border border-slate-800 bg-slate-900 p-6 sm:p-7 space-y-5 shadow-2xl">
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-950 p-1 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setModoAcceso('registro');
+                  setErrorMsg(null);
+                }}
+                className={`py-2 px-3 rounded-lg text-xs font-extrabold transition ${
+                  modoAcceso === 'registro'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Registrarme Gratis
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setModoAcceso('login');
+                  setErrorMsg(null);
+                }}
+                className={`py-2 px-3 rounded-lg text-xs font-extrabold transition ${
+                  modoAcceso === 'login'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Ya tengo PIN
+              </button>
+            </div>
+
             <div className="space-y-1">
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                <KeyRound className="w-4 h-4" />
-                Acceso Seguro Multi-Dispositivo
+                {modoAcceso === 'registro' ? (
+                  <>
+                    <UserPlus className="w-4 h-4" />
+                    Ingreso Gratuito a la Comunidad
+                  </>
+                ) : (
+                  <>
+                    <KeyRound className="w-4 h-4" />
+                    Acceso Multi-Dispositivo
+                  </>
+                )}
               </span>
-              <h2 className="text-xl font-extrabold text-white">Entra a Mi Identicard</h2>
+              <h2 className="text-xl font-extrabold text-white">
+                {modoAcceso === 'registro' ? 'Crea tu acceso gratis' : 'Entra a Mi Comunidad'}
+              </h2>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Usa el mismo celular y PIN de 4 dígitos que creaste en tu laptop o celular para ver
-                tus tarjetas, transporte y oficinas.
+                {modoAcceso === 'registro'
+                  ? 'Regístrate sin costo. Una vez dentro podrás activar tu Identicard o registrar tu transporte, negocio o agencia.'
+                  : 'Usa tu celular y PIN personal de 4 dígitos para gestionar tus tarjetas y roles.'}
               </p>
             </div>
 
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                autenticarConPin(telefonoInput, pinInput, false);
+                autenticarConPin(
+                  telefonoInput,
+                  pinInput,
+                  false,
+                  modoAcceso === 'registro',
+                  nombreRegistroInput
+                );
               }}
               className="space-y-4"
             >
+              {modoAcceso === 'registro' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1">
+                    Tu nombre o nombre comercial
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={nombreRegistroInput}
+                    onChange={(e) => setNombreRegistroInput(e.target.value)}
+                    placeholder="Ej. Carlos Mendoza"
+                    className="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-2.5 text-sm text-white focus:border-emerald-400 focus:outline-none"
+                  />
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">
                   Número de celular (WhatsApp)
@@ -644,7 +729,9 @@ export default function CuentaIdenticardPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">
-                  PIN personal de 4 dígitos
+                  {modoAcceso === 'registro'
+                    ? 'Crea un PIN personal de 4 dígitos'
+                    : 'PIN personal de 4 dígitos'}
                 </label>
                 <input
                   type="password"
@@ -663,16 +750,11 @@ export default function CuentaIdenticardPage() {
                 type="submit"
                 className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold py-3 text-sm transition"
               >
-                Abrir Mi Identicard
+                {modoAcceso === 'registro'
+                  ? 'Entrar Gratis a Mi Comunidad'
+                  : 'Abrir Mi Comunidad'}
               </button>
             </form>
-
-            <div className="pt-3 border-t border-slate-800 text-center text-xs text-slate-400">
-              ¿Aún no tienes tu Identicard?{' '}
-              <Link href="/participar" className="text-amber-400 font-bold hover:underline">
-                Actívala aquí →
-              </Link>
-            </div>
           </section>
         ) : (
           <>
@@ -700,8 +782,8 @@ export default function CuentaIdenticardPage() {
                     : 'text-slate-300 hover:bg-slate-800'
                 }`}
               >
-                <Bike className="w-4 h-4 shrink-0" />
-                <span>Mi Transporte</span>
+                <CarFront className="w-4 h-4 shrink-0" />
+                <span>Transporte Seguro</span>
               </button>
 
               <button
@@ -738,24 +820,35 @@ export default function CuentaIdenticardPage() {
                     </span>
                   ) : (
                     <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 inline-flex items-center gap-1">
-                      <Lock className="w-3.5 h-3.5" /> POR ACTIVAR
+                      <Lock className="w-3.5 h-3.5" /> MIEMBRO GRATUITO · SIN TARJETA
                     </span>
                   )}
                 </div>
 
                 {!carnet ? (
-                  <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-5 space-y-3">
+                  <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-5 space-y-4">
                     <p className="text-sm text-slate-300">
-                      Aún no tienes una Identicard vinculada a este número. Activa tu Identicard
-                      Turista (7 días · S/ 15) o Identicard Anual (365 días · S/ 60) para acceder
-                      a descuentos y beneficios en comercios aliados.
+                      Ya eres parte de <strong>Mi Comunidad</strong>. Si deseas descuentos en
+                      comercios aliados o ganar S/ 20 como embajador, activa tu{' '}
+                      <strong>Identicard Turista (S/ 15)</strong> o{' '}
+                      <strong>Identicard Anual (S/ 60)</strong>; o abre una pestaña arriba para
+                      registrar tu unidad de transporte o comercio.
                     </p>
-                    <Link
-                      href="/participar"
-                      className="inline-block rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white font-extrabold px-5 py-2.5 text-xs sm:text-sm transition"
-                    >
-                      Activar Mi Identicard →
-                    </Link>
+                    <div className="flex flex-wrap gap-3">
+                      <Link
+                        href="/participar"
+                        className="inline-block rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white font-extrabold px-5 py-2.5 text-xs sm:text-sm transition"
+                      >
+                        Activar Mi Identicard →
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => cambiarPestana('oficinas')}
+                        className="rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-4 py-2.5 text-xs sm:text-sm transition"
+                      >
+                        Registrar mi Negocio u Oficina
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <>
@@ -831,21 +924,18 @@ export default function CuentaIdenticardPage() {
               </section>
             )}
 
-            {/* PESTAÑA 2: MI TRANSPORTE */}
+            {/* PESTAÑA 2: TRANSPORTE SEGURO */}
             {pestanaActiva === 'transporte' && (
               <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="text-xs font-semibold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
-                      <Bike className="w-4 h-4" />
-                      Jornada Diaria de Motorizado (S/ 3/día)
+                      <CarFront className="w-4 h-4" />
+                      Área de Transporte Seguro (S/ 3/día)
                     </span>
                     <h2 className="text-xl font-extrabold text-white mt-1">
                       Mis Unidades y Estado de Hoy
                     </h2>
-                    <p className="text-[11px] font-mono text-slate-400 mt-0.5">
-                      Enlace directo: /cuenta?tab=transporte
-                    </p>
                   </div>
                   <Link
                     href="/participar"
@@ -858,15 +948,15 @@ export default function CuentaIdenticardPage() {
                 {transportistas.length === 0 ? (
                   <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-5 space-y-3">
                     <p className="text-sm text-slate-300">
-                      Aún no tienes una unidad registrada con este número. Activa tu jornada por{' '}
-                      <strong>S/ 3/día</strong> para aparecer en el directorio verificado al
-                      validarse tu pago.
+                      Aún no tienes una unidad registrada con este número. Activa tu mototaxi, moto
+                      lineal o taxi por <strong>S/ 3/día</strong> para aparecer en el directorio de
+                      transporte seguro al validarse tu jornada.
                     </p>
                     <Link
                       href="/participar"
                       className="inline-block rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold px-5 py-2.5 text-xs sm:text-sm"
                     >
-                      Activar como Motorizado (S/ 3/día) →
+                      Activar Unidad de Transporte (S/ 3/día) →
                     </Link>
                   </div>
                 ) : (
@@ -908,10 +998,10 @@ export default function CuentaIdenticardPage() {
 
                           <p className="text-[11px] text-slate-400">
                             {visiblePublicoHoy
-                              ? 'Tu unidad está validada hoy y visible al público para recibir pasajeros.'
+                              ? 'Tu unidad está validada hoy y visible al público en transporte seguro.'
                               : enValidacionHoy
                                 ? 'Tu jornada de hoy está en validación. No se muestra al público hasta aprobarse.'
-                                : 'Renueva tu jornada diaria por S/ 3 para aparecer hoy en el directorio de transporte.'}
+                                : 'Renueva tu jornada diaria por S/ 3 para aparecer hoy en el directorio de transporte seguro.'}
                           </p>
 
                           {!visiblePublicoHoy && !enValidacionHoy && (
