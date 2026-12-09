@@ -1,11 +1,3 @@
-export type TipoRonda = 'pozo_diario' | 'jueves_estelar';
-export type EstadoRonda = 'abierta' | 'cerrada' | 'sorteada';
-export type OrigenEntrada =
-  | 'aporte_diario_s2'
-  | 'aporte_motorizado_s3'
-  | 'pase_anual_30d'
-  | 'ticket_jueves';
-
 export type TipoEscaneo =
   | 'unidad_mototaxi'
   | 'comercio_beneficio'
@@ -19,7 +11,13 @@ export type CategoriaAliado =
   | 'turismo'
   | 'taller_repuestos'
   | 'salud'
+  | 'agencia'
+  | 'eventos'
+  | 'artesano'
+  | 'guia'
   | 'otro';
+
+export type EstadoPagoJornada = 'pendiente' | 'validado' | 'rechazado';
 
 export interface Gremio {
   id: string;
@@ -40,65 +38,67 @@ export interface Carnet {
   nombre_completo: string;
   dni: string | null;
   telefono: string | null;
+  telefono_normalizado?: string | null;
   email: string | null;
   placa_o_unidad: string | null;
   estado_membresia: 'activo' | 'vencido' | 'suspendido';
+  estado_pago?: string | null;
   fecha_inicio_anual: string;
   fecha_vencimiento_anual: string;
-  pases_pozo_restantes: number;
   saldo_comisiones: number;
+  comision_pendiente?: number;
   puente_confiaf_activo: boolean;
   created_at: string;
   gremios?: Pick<Gremio, 'id' | 'slug' | 'nombre' | 'aporte_diario'> | null;
 }
 
-export interface RondaSorteo {
+export interface Transportista {
   id: string;
-  codigo_ronda: string;
-  tipo_ronda: TipoRonda;
-  fecha_ronda: string;
-  hora_corte: string | null;
-  hora_sorteo: string | null;
-  fecha_cierre: string | null;
-  pct_premios: number;
-  pct_operacion: number;
-  pct_bmh: number;
-  estado: EstadoRonda;
-  total_recaudado: number;
-  bolsa_premios: number;
-  aporte_operacion: number;
-  aporte_bmh: number;
-  created_at: string;
+  telefono_normalizado: string;
+  whatsapp: string;
+  nombre_completo: string;
+  tipo_vehiculo: string;
+  placa: string;
+  zona_operacion: string;
+  activo: boolean;
+  created_at?: string;
 }
 
-export interface AporteRonda {
+export interface JornadaTransportista {
   id: string;
-  ronda_id: string;
-  carnet_id: string | null;
-  gremio_id: string | null;
-  participante_nombre: string;
-  participante_contacto: string;
-  origen_entrada: OrigenEntrada;
+  transportista_id: string;
+  fecha_jornada: string;
   monto_pagado: number;
-  numero_ticket: number;
-  referencia_pago: string | null;
-  beneficios_dia_activos: boolean;
-  es_ganador: boolean;
-  premio_asignado: number;
-  created_at: string;
+  estado_pago: EstadoPagoJornada;
+  created_at?: string;
+}
+
+export interface Negocio {
+  id: string;
+  owner_id?: string | null;
+  phone_owner?: string | null;
+  name: string;
+  slug: string;
+  category: string;
+  description: string | null;
+  address: string | null;
+  whatsapp: string | null;
+  status: 'pending' | 'active' | 'rejected' | string;
+  created_at?: string;
 }
 
 export interface AliadoTerritorial {
   id: string;
   carnet_dueno_id: string | null;
-  slug: string;
+  business_id?: string | null;
+  slug?: string;
   nombre_comercial: string;
-  categoria: CategoriaAliado;
+  categoria: CategoriaAliado | string;
   territorio: string;
   direccion: string | null;
-  telefono_whatsapp: string | null;
+  telefono_whatsapp?: string | null;
   beneficio_pasaporte: string;
   verificado: boolean;
   activo: boolean;
-  created_at: string;
+  created_at?: string;
 }
