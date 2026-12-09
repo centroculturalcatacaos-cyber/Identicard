@@ -34,9 +34,6 @@ export function Navbar() {
           <Link href="/directorio" className="hover:text-[#0B1F3A] transition">
             Directorio
           </Link>
-          <Link href="/pozo" className="hover:text-emerald-700 transition">
-            Pozo 8:00 PM
-          </Link>
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -80,13 +77,6 @@ export function Navbar() {
             className="block w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100"
           >
             Directorio y Transporte
-          </Link>
-          <Link
-            href="/pozo"
-            onClick={() => setAbierto(false)}
-            className="block w-full px-4 py-2.5 rounded-xl text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
-          >
-            Pozo 8:00 PM
           </Link>
           <Link
             href="/#destinos"
