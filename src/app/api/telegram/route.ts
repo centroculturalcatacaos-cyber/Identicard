@@ -47,7 +47,43 @@ export async function POST(req: NextRequest) {
     const messageId = cb.message.message_id;
     const textoBase = cb.message.text || '';
 
-    if (accion === 'validar_carnet' && id) {
+    if (accion === 'validar_jornada' && id) {
+      const { data: jornada, error } = await supabaseAdmin
+        .from('jornadas_transportista')
+        .update({ estado_pago: 'validado' })
+        .eq('id', id)
+        .select('id, fecha_jornada, transportista_id')
+        .single();
+
+      if (error || !jornada) {
+        await responderCallback(token, cb.id, 'Jornada no encontrada');
+        return NextResponse.json({ ok: true });
+      }
+
+      await responderCallback(token, cb.id, 'Jornada de motorizado validada');
+      await editarMensajeTelegram(
+        token,
+        chatId,
+        messageId,
+        textoBase,
+        '✅ JORNADA VALIDADA · VISIBLE EN DIRECTORIO'
+      );
+    } else if (accion === 'rechazar_jornada' && id) {
+      const { data: jornada, error } = await supabaseAdmin
+        .from('jornadas_transportista')
+        .update({ estado_pago: 'rechazado' })
+        .eq('id', id)
+        .select('id, fecha_jornada')
+        .single();
+
+      if (error || !jornada) {
+        await responderCallback(token, cb.id, 'Jornada no encontrada');
+        return NextResponse.json({ ok: true });
+      }
+
+      await responderCallback(token, cb.id, 'Jornada rechazada');
+      await editarMensajeTelegram(token, chatId, messageId, textoBase, '❌ JORNADA RECHAZADA');
+    } else if (accion === 'validar_carnet' && id) {
       const { data: carnet, error } = await supabaseAdmin
         .from('carnets')
         .select('id, codigo_carnet, referido_por_codigo, comision_pendiente, estado_pago')

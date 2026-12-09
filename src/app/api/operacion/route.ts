@@ -301,7 +301,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const { error: errJornada } = await supabaseAdmin
+      const { data: jornadaGuardada, error: errJornada } = await supabaseAdmin
         .from('jornadas_transportista')
         .upsert(
           {
@@ -311,7 +311,9 @@ export async function POST(req: NextRequest) {
             estado_pago: 'pendiente',
           },
           { onConflict: 'transportista_id,fecha_jornada' }
-        );
+        )
+        .select('id, fecha_jornada, monto_pagado, estado_pago')
+        .single();
 
       if (errJornada) {
         return NextResponse.json(
@@ -321,19 +323,37 @@ export async function POST(req: NextRequest) {
       }
 
       if (body.notificar_telegram !== false) {
+        const botonesJornada: BotonTelegram[] | undefined = jornadaGuardada?.id
+          ? [
+              {
+                text: '✅ Validar Jornada',
+                callback_data: `validar_jornada:${jornadaGuardada.id}`,
+              },
+              {
+                text: '❌ Rechazar',
+                callback_data: `rechazar_jornada:${jornadaGuardada.id}`,
+              },
+            ]
+          : undefined;
+
         await enviarAlertaTelegramIdenticard(
           `🛵 <b>IDENTICARD · Jornada Transporte (${fechaJornada})</b>\n` +
             `• Conductor: <b>${unidadGuardada.nombre_completo}</b>\n` +
             `• Unidad/Placa: <code>${unidadGuardada.placa}</code> (${unidadGuardada.tipo_vehiculo})\n` +
             `• Zona: ${unidadGuardada.zona_operacion || 'No especificada'}\n` +
             `• WhatsApp: ${unidadGuardada.whatsapp || unidadGuardada.telefono_normalizado || 'Sin contacto'}\n` +
-            `• Aporte jornada: <b>S/ ${monto.toFixed(2)}</b> · Ref: <code>${body.referencia_pago || 'sin ref.'}</code> · Estado: <b>PENDIENTE</b>`
+            `• Aporte jornada: <b>S/ ${monto.toFixed(2)}</b> · Ref: <code>${body.referencia_pago || 'sin ref.'}</code> · Estado: <b>PENDIENTE</b>`,
+          botonesJornada
         );
       }
 
       return NextResponse.json({
         ok: true,
-        data: { transportista: unidadGuardada, fecha_jornada: fechaJornada },
+        data: {
+          transportista: unidadGuardada,
+          jornada: jornadaGuardada ?? null,
+          fecha_jornada: fechaJornada,
+        },
       });
     }
 
