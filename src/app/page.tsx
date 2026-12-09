@@ -2,12 +2,10 @@ import Link from 'next/link';
 import {
   ShieldCheck,
   MapPin,
-  Ticket,
   Bike,
   Store,
   Compass,
   QrCode,
-  Clock,
   CheckCircle2,
   ArrowRight,
   BadgePercent,
@@ -64,8 +62,8 @@ export default function HomePage() {
 
             <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl">
               Con tu <strong>Identicard</strong> accedes a descuentos reales en restaurantes,
-              hoteles y tours, llamas directo a <strong>mototaxis y taxis verificados por QR</strong>,
-              y participas todos los días en el <strong>Pozo de las 8:00 PM</strong>.
+              hoteles y tours, y contactas directo a <strong>mototaxis, motos y taxis verificados</strong>{' '}
+              con atención por WhatsApp y QR.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3.5 pt-1">
@@ -74,7 +72,7 @@ export default function HomePage() {
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] hover:bg-orange-600 text-white font-extrabold px-6 py-4 text-base shadow-lg shadow-orange-600/30 transition"
               >
                 <QrCode className="w-5 h-5 shrink-0" />
-                <span>Activar Mi Identicard o Entrar al Pozo</span>
+                <span>Activar Mi Identicard</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </Link>
 
@@ -97,8 +95,8 @@ export default function HomePage() {
                 <p className="text-slate-300">Unidades y locales reales</p>
               </div>
               <div>
-                <p className="font-extrabold text-sky-300 text-lg sm:text-xl">8:00 PM</p>
-                <p className="text-slate-300">Pozo diario desde S/ 2</p>
+                <p className="font-extrabold text-sky-300 text-lg sm:text-xl">S/ 3 / día</p>
+                <p className="text-slate-300">Jornada de transporte activo</p>
               </div>
             </div>
           </div>
@@ -131,8 +129,8 @@ export default function HomePage() {
                   <span>Tarifa preferencial en tours y agencias aliadas</span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <Ticket className="w-4 h-4 text-orange-400 shrink-0" />
-                  <span>Jugadas incluidas para el Pozo Diario de las 8:00 PM</span>
+                  <Users className="w-4 h-4 text-orange-400 shrink-0" />
+                  <span>Enlace de Embajador con S/ 20 por socio anual referido</span>
                 </div>
               </div>
 
@@ -243,9 +241,7 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>
-                      Incluye <strong>3 jugadas de cortesía</strong> al Pozo de las 8:00 PM
-                    </span>
+                    <span>Acceso digital desde celular o laptop con tu PIN</span>
                   </li>
                 </ul>
               </div>
@@ -282,9 +278,7 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>
-                      Incluye <strong>30 jugadas de cortesía</strong> al Pozo de las 8:00 PM
-                    </span>
+                    <span>Directorio priorizado de comercios, agencias y movilidad segura</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -307,44 +301,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* EL POZO DIARIO DE LAS 8:00 PM */}
-      <section className="max-w-6xl mx-auto px-4 py-14">
-        <div className="rounded-3xl bg-gradient-to-r from-emerald-800 to-[#0B1F3A] text-white p-7 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center shadow-lg">
-          <div className="lg:col-span-8 space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-extrabold">
-              <Clock className="w-3.5 h-3.5" />
-              <span>SORTEO TODOS LOS DÍAS · 8:00 PM EN PUNTO</span>
-            </div>
-            <h2 className="text-2xl sm:text-4xl font-extrabold">
-              ¿Aún no viajas? Participa hoy en el Pozo Diario por solo S/ 2
-            </h2>
-            <p className="text-sm sm:text-base text-slate-200 max-w-2xl leading-relaxed">
-              Cualquier persona en el Perú puede comprar su ticket del día por{' '}
-              <strong>S/ 2</strong> (y los motorizados activos entran automático con sus{' '}
-              <strong>S/ 3</strong>). Transparencia total en vivo y apoyo directo a campañas
-              sociales comunitarias.
-            </p>
-          </div>
-
-          <div className="lg:col-span-4 flex flex-col gap-3">
-            <Link
-              href="/participar"
-              className="w-full text-center rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold py-4 px-5 text-sm shadow-md transition"
-            >
-              Comprar Ticket Pozo Hoy (S/ 2)
-            </Link>
-            <Link
-              href="/pozo"
-              className="w-full text-center rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold py-3 px-5 text-xs transition"
-            >
-              Ver Pozo Acumulado y Ganadores
-            </Link>
-          </div>
-        </div>
-      </section>
-
       {/* LOS 4 ACTORES DEL ECOSISTEMA */}
-      <section id="ecosistema" className="max-w-6xl mx-auto px-4 pb-16 space-y-8">
+      <section id="ecosistema" className="max-w-6xl mx-auto px-4 py-14 space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
             Ecosistema Colaborativo
@@ -373,7 +331,7 @@ export default function HomePage() {
             <h3 className="font-extrabold text-lg text-[#0B1F3A]">2. Motorizados</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Mototaxis, motos lineales y taxis activan su ficha verificada por{' '}
-              <strong>S/ 3 el día trabajado</strong> y entran automático al Pozo de las 8:00 PM.
+              <strong>S/ 3 el día trabajado</strong> para aparecer visibles y recibir pasajeros.
             </p>
           </div>
 
@@ -383,8 +341,8 @@ export default function HomePage() {
             </div>
             <h3 className="font-extrabold text-lg text-[#0B1F3A]">3. Negocios Locales</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Ingresan <strong>gratis</strong> ofreciendo un beneficio real. Si desean aparecer
-              primeros en el mapa turístico, acceden al plan destacado (S/ 30/mes).
+              Ingresan <strong>gratis</strong> ofreciendo un beneficio real y validado para socios y
+              visitantes del circuito turístico.
             </p>
           </div>
 
@@ -392,10 +350,10 @@ export default function HomePage() {
             <div className="w-11 h-11 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center">
               <Users className="w-6 h-6" />
             </div>
-            <h3 className="font-extrabold text-lg text-[#0B1F3A]">4. Agencias de Viaje</h3>
+            <h3 className="font-extrabold text-lg text-[#0B1F3A]">4. Agencias y Guías</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Publican sus tours y full days sin costo fijo, conectando directo con viajeros
-              activos en Catacaos, Lobitos, Pimentel y Paracas.
+              Publican sus rutas, tours y experiencias sin costo fijo, conectando directo con
+              viajeros activos en Catacaos, Lobitos, Pimentel y Paracas.
             </p>
           </div>
         </div>
@@ -411,9 +369,6 @@ export default function HomePage() {
           <div className="flex items-center gap-4">
             <Link href="/cuenta" className="hover:text-white transition">
               Mi Identicard
-            </Link>
-            <Link href="/pozo" className="hover:text-white transition">
-              Pozo 8:00 PM
             </Link>
             <Link href="/directorio" className="hover:text-white transition">
               Directorio
