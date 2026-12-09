@@ -10,7 +10,6 @@ import {
   ArrowRight,
   BadgePercent,
   Users,
-  CarFront,
 } from 'lucide-react';
 
 const DESTINOS = [
@@ -18,14 +17,14 @@ const DESTINOS = [
     nombre: 'Catacaos',
     region: 'Piura',
     etiqueta: 'Gastronomía y Filigrana',
-    aliados: 'Picanterías, chicheríos, joyería y mototaxis verificadas',
+    aliados: 'Picanterías, chicheríos, joyería y transporte seguro verificado',
     color: 'from-amber-600 to-orange-700',
   },
   {
     nombre: 'Lobitos',
     region: 'Talara · Piura',
     etiqueta: 'Surf, Playa y Olas',
-    aliados: 'Hospedajes, escuelas de surf, cafés y movilidad local',
+    aliados: 'Hospedajes, escuelas de surf, cafés y transporte local',
     color: 'from-sky-600 to-blue-800',
   },
   {
@@ -63,8 +62,9 @@ export default function HomePage() {
 
             <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl">
               Con tu <strong>Identicard</strong> accedes a descuentos reales en restaurantes,
-              hoteles y tours, y contactas directo a <strong>mototaxis, motos y taxis verificados</strong>{' '}
-             taxis con atención por WhatsApp y QR.
+              hoteles y tours, y contactas directo a nuestra red de{' '}
+              <strong>transporte seguro (mototaxis, motos lineales y taxis verificados)</strong>{' '}
+              con atención por WhatsApp y QR.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3.5 pt-1">
@@ -93,7 +93,7 @@ export default function HomePage() {
               </div>
               <div>
                 <p className="font-extrabold text-emerald-400 text-lg sm:text-xl">100% QR</p>
-                <p className="text-slate-300">Explora comercios y tours con tu identicard.</p>
+                <p className="text-slate-300">Explora comercios y tours con tu Identicard.</p>
               </div>
               <div>
                 <p className="font-extrabold text-sky-300 text-lg sm:text-xl">Comunidad</p>
@@ -123,7 +123,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex items-center gap-2.5">
                   <CarFront className="w-4 h-4 text-sky-400 shrink-0" />
-                  <span>Directorio de mototaxis, motos lineales y taxis verificados</span>
+                  <span>Directorio de transporte seguro: mototaxis, motos lineales y taxis verificados</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Compass className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -211,7 +211,7 @@ export default function HomePage() {
               Elige Tu Identicard
             </h2>
             <p className="text-sm text-slate-600">
-            Queremos que los viajeros y residentes puedan disfrutar de los mejores lugares y servicios locales con facilidades.
+              Queremos que los viajeros y residentes puedan disfrutar de los mejores lugares y servicios locales con facilidades.
             </p>
           </div>
 
@@ -237,7 +237,7 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Contacto directo con mototaxis y taxis verificados</span>
+                    <span>Contacto directo con unidades de transporte seguro (mototaxis, motos lineales y taxis verificados)</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -278,7 +278,7 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Directorio priorizado de comercios, agencias y movilidad segura</span>
+                    <span>Directorio priorizado de comercios, agencias y transporte seguro</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -328,9 +328,10 @@ export default function HomePage() {
             <div className="w-11 h-11 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center">
               <CarFront className="w-6 h-6" />
             </div>
-            <h3 className="font-extrabold text-lg text-[#0B1F3A]">2. Transporte</h3>
+            <h3 className="font-extrabold text-lg text-[#0B1F3A]">2. Transporte Seguro</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Mototaxis, motos lineales y taxis se activan y obtienen su ficha de verificación, aparecen visibles para nuestra comunidad.
+              Mototaxis, motos lineales y taxis verificados se activan y obtienen su ficha de
+              identificación dentro de nuestra área de transporte seguro para la comunidad.
             </p>
           </div>
 
@@ -363,7 +364,7 @@ export default function HomePage() {
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>
             <strong className="text-white">IDENTICARD.ME</strong> · Identicard Perú, Transporte
-            Verificado y Beneficios Locales.
+            Seguro y Beneficios Locales.
           </p>
           <div className="flex items-center gap-4">
             <Link href="/cuenta" className="hover:text-white transition">
