@@ -93,22 +93,22 @@ export default async function UnidadPage({
         </div>
 
         <p className="text-xs text-slate-400 leading-relaxed">
-          Esta unidad o carnet figura registrado en Identicard.me. Al final del día puedes revisar
-          en el Pozo Diario y el Sorteo de los Jueves si hubo suerte.
+          Esta Identicard figura registrada en Identicard.me para validar beneficios y confianza en
+          comercios, agencias y servicios del circuito.
         </p>
 
-        <div className="grid grid-cols-2 gap-2">
-          <Link
-            href="/pozo"
-            className="text-center rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2.5 text-sm transition"
-          >
-            Ver Pozo del Día
-          </Link>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <Link
             href="/directorio"
-            className="text-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold py-2.5 text-sm transition"
+            className="text-center rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-2.5 text-sm transition"
           >
             Lugares y Beneficios
+          </Link>
+          <Link
+            href="/cuenta"
+            className="text-center rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold py-2.5 text-sm transition"
+          >
+            Mi Identicard
           </Link>
         </div>
       </div>
