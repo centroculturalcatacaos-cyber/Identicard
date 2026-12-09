@@ -15,6 +15,15 @@ function normalizarTelefonoPeru(raw?: string | null): string {
   return digitos;
 }
 
+function fechaHoyLima(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
 async function enviarAlertaTelegramIdenticard(
   texto: string,
   botones?: BotonTelegram[]
@@ -265,10 +274,15 @@ export async function POST(req: NextRequest) {
       const uni = body.transportista ?? {};
       const placaLimpia = String(uni.placa ?? '').trim().toUpperCase();
       const nombreMot = String(uni.nombre_completo ?? '').trim();
-      const fechaJornada = String(body.fecha_jornada || new Date().toISOString().slice(0, 10));
+      const fechaJornada = String(body.fecha_jornada || fechaHoyLima());
       const monto = Number(body.monto_pagado ?? 3);
       const telNorm = normalizarTelefonoPeru(uni.telefono_normalizado || uni.whatsapp || null);
       const whatsappLimpio = String(uni.whatsapp || telNorm || '').trim() || null;
+      const referidoPor = String(
+        body.referido_por_codigo || uni.referido_por_codigo || ''
+      )
+        .trim()
+        .toUpperCase() || null;
 
       if (!placaLimpia || !nombreMot) {
         return NextResponse.json(
@@ -276,6 +290,14 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+
+      const { data: unidadExistente } = await supabaseAdmin
+        .from('transportistas')
+        .select('id, referido_por_codigo')
+        .eq('placa', placaLimpia)
+        .maybeSingle();
+
+      const referidoFinal = unidadExistente?.referido_por_codigo || referidoPor;
 
       const { data: unidadGuardada, error: errUnidad } = await supabaseAdmin
         .from('transportistas')
@@ -287,11 +309,14 @@ export async function POST(req: NextRequest) {
             tipo_vehiculo: String(uni.tipo_vehiculo || 'mototaxi').trim(),
             placa: placaLimpia,
             zona_operacion: String(uni.zona_operacion || 'Catacaos').trim(),
+            referido_por_codigo: referidoFinal,
             activo: true,
           },
           { onConflict: 'placa' }
         )
-        .select('id, telefono_normalizado, whatsapp, nombre_completo, tipo_vehiculo, placa, zona_operacion')
+        .select(
+          'id, telefono_normalizado, whatsapp, nombre_completo, tipo_vehiculo, placa, zona_operacion, referido_por_codigo'
+        )
         .single();
 
       if (errUnidad || !unidadGuardada) {
@@ -342,7 +367,9 @@ export async function POST(req: NextRequest) {
             `• Unidad/Placa: <code>${unidadGuardada.placa}</code> (${unidadGuardada.tipo_vehiculo})\n` +
             `• Zona: ${unidadGuardada.zona_operacion || 'No especificada'}\n` +
             `• WhatsApp: ${unidadGuardada.whatsapp || unidadGuardada.telefono_normalizado || 'Sin contacto'}\n` +
-            `• Aporte jornada: <b>S/ ${monto.toFixed(2)}</b> · Ref: <code>${body.referencia_pago || 'sin ref.'}</code> · Estado: <b>PENDIENTE</b>`,
+            `• Promotor Ref.: <code>${unidadGuardada.referido_por_codigo || 'ninguno'}</code>` +
+            (unidadGuardada.referido_por_codigo ? ' (S/ 1.00 al validar · S/ 2.00 Identicard)' : '') +
+            `\n• Aporte jornada: <b>S/ ${monto.toFixed(2)}</b> · Ref: <code>${body.referencia_pago || 'sin ref.'}</code> · Estado: <b>PENDIENTE</b>`,
           botonesJornada
         );
       }
@@ -359,7 +386,7 @@ export async function POST(req: NextRequest) {
 
     if (accion === 'notificar_jornada_transporte') {
       const uni = body.transportista ?? {};
-      const fechaJornada = String(body.fecha_jornada || new Date().toISOString().slice(0, 10));
+      const fechaJornada = String(body.fecha_jornada || fechaHoyLima());
       const monto = Number(body.monto_pagado ?? 3);
 
       await enviarAlertaTelegramIdenticard(

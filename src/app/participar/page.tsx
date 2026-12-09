@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   ShieldCheck,
-  Bike,
+  CarFront,
   Compass,
   CheckCircle2,
   QrCode,
@@ -70,10 +70,28 @@ export default function ParticiparPage() {
     detalle: string;
     codigo: string;
     rutaVerificacion: string;
+    textoBoton: string;
   } | null>(null);
 
   useEffect(() => {
     try {
+      const params =
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const rolParam = params?.get('rol')?.trim().toLowerCase();
+      const refParam = params?.get('ref')?.trim().toUpperCase();
+
+      if (rolParam === 'transporte' || rolParam === 'motorizado') {
+        setModalidad('motorizado_s3');
+      } else if (rolParam === 'anual' || rolParam === 'socio') {
+        setModalidad('carnet_s60');
+      } else if (rolParam === 'turista') {
+        setModalidad('turista_s15');
+      }
+
+      if (refParam) {
+        setReferidoPor(refParam);
+      }
+
       const telGuardado = window.localStorage.getItem(STORAGE_TEL_KEY);
       const pinGuardado = window.localStorage.getItem(STORAGE_PIN_KEY);
       if (telGuardado) {
@@ -87,7 +105,7 @@ export default function ParticiparPage() {
 
   const etiquetaCategoria =
     modalidad === 'motorizado_s3'
-      ? 'Motorizado (Mototaxi / Moto / Taxi)'
+      ? 'Transporte Seguro (Mototaxi / Moto lineal / Taxi)'
       : modalidad === 'carnet_s60'
         ? 'Identicard Anual (365 días)'
         : 'Identicard Turista (7 días)';
@@ -113,6 +131,7 @@ export default function ParticiparPage() {
     try {
       const telNorm = normalizarTelefono(contacto);
       const pinLimpio = pinPersonal.trim();
+      const codigoRefLimpio = referidoPor.trim() ? referidoPor.trim().toUpperCase() : null;
 
       if (modalidad === 'carnet_s60' || modalidad === 'turista_s15') {
         const esAnual = modalidad === 'carnet_s60';
@@ -131,7 +150,7 @@ export default function ParticiparPage() {
             nombre_completo: nombre.trim(),
             telefono: telNorm || contacto.trim(),
             placa_o_unidad: null,
-            referido_por_codigo: referidoPor.trim() ? referidoPor.trim().toUpperCase() : null,
+            referido_por_codigo: codigoRefLimpio,
             monto_pagado: esAnual ? 60 : 15,
             dias_vigencia: esAnual ? 365 : 7,
             referencia_pago: referenciaPago.trim() || null,
@@ -165,10 +184,11 @@ export default function ParticiparPage() {
             : '¡Identicard Turista (7 Días) Enviada a Validación!',
           estadoTexto: 'En validación (enviado)',
           detalle: esAnual
-            ? `Queda en estado "En validación (enviado)" hasta que se confirme tu pago. Al aprobarse, se activa por 365 días con beneficios en aliados y tu código ${codigoRefPropio} (S/ 20 por referido). Puedes verla en Mi Identicard con tu celular y PIN.`
-            : `Queda en estado "En validación (enviado)" hasta que se confirme tu pago. Al aprobarse, tendrás 7 días de beneficios en comercios, agencias y transporte verificado. Puedes verla en Mi Identicard con tu celular y PIN.`,
+            ? `Queda en estado "En validación (enviado)" hasta que se confirme tu pago. Al aprobarse, se activa por 365 días con beneficios en aliados y tu código ${codigoRefPropio} (S/ 20 por referido). Puedes verla en Mi Comunidad con tu celular y PIN.`
+            : `Queda en estado "En validación (enviado)" hasta que se confirme tu pago. Al aprobarse, tendrás 7 días de beneficios en comercios, agencias y transporte seguro verificado. Puedes verla en Mi Comunidad con tu celular y PIN.`,
           codigo: codigoCarnet,
           rutaVerificacion: '/cuenta?tab=tarjeta',
+          textoBoton: 'Ir a Mi Identicard',
         });
       } else {
         const placaLimpia = placa.trim().toUpperCase();
@@ -190,8 +210,10 @@ export default function ParticiparPage() {
               tipo_vehiculo: tipoVehiculo,
               placa: placaLimpia,
               zona_operacion: zonaOperacion.trim() || 'Catacaos',
+              referido_por_codigo: codigoRefLimpio,
               activo: true,
             },
+            referido_por_codigo: codigoRefLimpio,
             fecha_jornada: hoy,
             monto_pagado: 3.0,
             referencia_pago: referenciaPago.trim() || null,
@@ -218,11 +240,12 @@ export default function ParticiparPage() {
         guardarSesionLocal(telNorm, pinLimpio);
 
         setResultado({
-          titulo: '¡Jornada de Motorizado Enviada a Validación!',
+          titulo: '¡Jornada de Transporte Enviada a Validación!',
           estadoTexto: 'En validación (enviado)',
-          detalle: `Tu unidad (${placaLimpia}) y tu jornada de hoy (${hoy}) están "En validación (enviado)". Al aprobarse tu pago aparecerás visible en el directorio de transporte para recibir pasajeros.`,
+          detalle: `Tu unidad (${placaLimpia}) y tu jornada de hoy (${hoy}) están "En validación (enviado)". Al aprobarse tu aporte de S/ 3 (S/ 2 operación/Identicard${codigoRefLimpio ? ` y S/ 1 para promotor ${codigoRefLimpio}` : ''}), aparecerás visible en el directorio de transporte seguro y se activará tu Identicard de conductor.`,
           codigo: placaLimpia,
           rutaVerificacion: '/cuenta?tab=transporte',
+          textoBoton: 'Ir a Transporte Seguro',
         });
       }
     } catch (err) {
@@ -309,12 +332,12 @@ export default function ParticiparPage() {
                   : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
               }`}
             >
-              <Bike
+              <CarFront
                 className={`w-5 h-5 ${
                   modalidad === 'motorizado_s3' ? 'text-sky-300' : 'text-sky-600'
                 }`}
               />
-              <span className="text-xs font-bold leading-tight">Motorizado</span>
+              <span className="text-xs font-bold leading-tight">Transporte Seguro</span>
               <span className="text-sm font-extrabold text-sky-400">S/ 3 / día</span>
             </button>
           </div>
@@ -323,8 +346,8 @@ export default function ParticiparPage() {
             {modalidad === 'turista_s15' && (
               <p>
                 <strong className="text-[#0B1F3A]">Identicard Turista (7 días · S/ 15):</strong>{' '}
-                Descuentos en comercios, hoteles y tours + contacto directo con motorizados y
-                agencias verificadas.
+                Descuentos en comercios, hoteles y tours + contacto directo con unidades de
+                transporte seguro y agencias verificadas.
               </p>
             )}
             {modalidad === 'carnet_s60' && (
@@ -336,9 +359,10 @@ export default function ParticiparPage() {
             )}
             {modalidad === 'motorizado_s3' && (
               <p>
-                <strong className="text-sky-700">Motorizado (S/ 3 por día trabajado):</strong>{' '}
-                Registra tu unidad y renueva tu jornada diaria; una vez validado tu pago, apareces
-                visible al público en el directorio de transporte para recibir pasajeros.
+                <strong className="text-sky-700">Transporte Seguro (S/ 3 por día trabajado):</strong>{' '}
+                Registra tu mototaxi, moto lineal o taxi y renueva tu jornada diaria. Al validarse,
+                apareces en el directorio de transporte seguro y obtienes tu Identicard de
+                conductor (S/ 2 operación y S/ 1 diario al promotor que te invitó, si aplica).
               </p>
             )}
           </div>
@@ -362,7 +386,7 @@ export default function ParticiparPage() {
                 href={resultado.rutaVerificacion}
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] hover:bg-orange-700 text-white font-extrabold py-3.5 text-sm transition"
               >
-                <span>Ir a Mi Identicard</span>
+                <span>{resultado.textoBoton}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <button
@@ -447,45 +471,62 @@ export default function ParticiparPage() {
               </div>
 
               {modalidad === 'motorizado_s3' && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-sky-800 mb-1">Vehículo</label>
-                    <select
-                      value={tipoVehiculo}
-                      onChange={(e) => setTipoVehiculo(e.target.value)}
-                      className="w-full rounded-xl bg-sky-50/50 border border-sky-400 px-3 py-2.5 text-sm text-slate-900"
-                    >
-                      <option value="mototaxi">Mototaxi</option>
-                      <option value="moto_lineal">Moto lineal</option>
-                      <option value="taxi">Taxi / Auto</option>
-                    </select>
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-sky-800 mb-1">Vehículo</label>
+                      <select
+                        value={tipoVehiculo}
+                        onChange={(e) => setTipoVehiculo(e.target.value)}
+                        className="w-full rounded-xl bg-sky-50/50 border border-sky-400 px-3 py-2.5 text-sm text-slate-900"
+                      >
+                        <option value="mototaxi">Mototaxi</option>
+                        <option value="moto_lineal">Moto lineal</option>
+                        <option value="taxi">Taxi / Auto</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-sky-800 mb-1">
+                        Placa / Unidad *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={placa}
+                        onChange={(e) => setPlaca(e.target.value)}
+                        placeholder="Ej. 4582-AB"
+                        className="w-full rounded-xl bg-sky-50/50 border border-sky-400 px-3 py-2.5 text-sm text-slate-900 uppercase focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-sky-800 mb-1">
+                        Destino / Zona
+                      </label>
+                      <input
+                        type="text"
+                        value={zonaOperacion}
+                        onChange={(e) => setZonaOperacion(e.target.value)}
+                        placeholder="Catacaos"
+                        className="w-full rounded-xl bg-sky-50/50 border border-sky-400 px-3 py-2.5 text-sm text-slate-900"
+                      />
+                    </div>
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-sky-800 mb-1">
-                      Placa / Unidad *
+                      Código de promotor de transporte (opcional · S/ 1 diario para tu promotor)
                     </label>
                     <input
                       type="text"
-                      required
-                      value={placa}
-                      onChange={(e) => setPlaca(e.target.value)}
-                      placeholder="Ej. 4582-AB"
-                      className="w-full rounded-xl bg-sky-50/50 border border-sky-400 px-3 py-2.5 text-sm text-slate-900 uppercase focus:outline-none"
+                      value={referidoPor}
+                      onChange={(e) => setReferidoPor(e.target.value)}
+                      placeholder="Ej. REF-ABC1 (si te invitó un promotor o líder de paradero)"
+                      className="w-full rounded-xl bg-slate-50 border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 uppercase focus:border-sky-500 focus:outline-none"
                     />
                   </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-sky-800 mb-1">Destino / Zona</label>
-                    <input
-                      type="text"
-                      value={zonaOperacion}
-                      onChange={(e) => setZonaOperacion(e.target.value)}
-                      placeholder="Catacaos"
-                      className="w-full rounded-xl bg-sky-50/50 border border-sky-400 px-3 py-2.5 text-sm text-slate-900"
-                    />
-                  </div>
-                </div>
+                </>
               )}
 
               {(modalidad === 'carnet_s60' || modalidad === 'turista_s15') && (
@@ -552,7 +593,7 @@ export default function ParticiparPage() {
                   ? 'Activar Identicard Anual (S/ 60)'
                   : modalidad === 'turista_s15'
                     ? 'Activar Identicard Turista 7 Días (S/ 15)'
-                    : 'Activar Motorizado (S/ 3 / día)'}
+                    : 'Activar Transporte Seguro (S/ 3 / día)'}
             </button>
           </form>
         )}

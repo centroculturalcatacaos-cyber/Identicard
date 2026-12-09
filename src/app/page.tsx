@@ -5,11 +5,11 @@ import {
   CarFront,
   Store,
   Compass,
-  QrCode,
+  Users,
   CheckCircle2,
   ArrowRight,
   BadgePercent,
-  Users,
+  Sparkles,
 } from 'lucide-react';
 
 const DESTINOS = [
@@ -52,28 +52,28 @@ export default function HomePage() {
           <div className="lg:col-span-7 space-y-6 min-w-0">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-amber-300 text-xs font-bold">
               <MapPin className="w-3.5 h-3.5 shrink-0" />
-              <span>Catacaos · Lobitos · Pimentel · Paracas y todo el Perú</span>
+              <span>Catacaos · Lobitos · Pimentel · Paracas y destinos de todo el mundo</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.12]">
-              Viaja, consume y muévete con{' '}
-              <span className="text-amber-400">precio justo y confianza</span> en cada destino.
+              Únete a la comunidad que activa el{' '}
+              <span className="text-amber-400">turismo local y la economía</span> de cada destino.
             </h1>
 
             <p className="text-base sm:text-lg text-slate-200 leading-relaxed max-w-2xl">
-              Con tu <strong>Identicard</strong> accedes a descuentos reales en restaurantes,
-              hoteles y tours, y contactas directo a nuestra red de{' '}
-              <strong>transporte seguro (mototaxis, motos lineales y taxis verificados)</strong>{' '}
-              con atención por WhatsApp y QR.
+              Ingresa a <strong>Mi Comunidad</strong>, adopta el rol que te corresponde —viajero,
+              vecino, <strong>transporte seguro</strong>, negocio local, agencia, guía o
+              productora de eventos— y conecta con personas y destinos mediante beneficios reales,
+              WhatsApp y QR.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3.5 pt-1">
               <Link
-                href="/participar"
+                href="/cuenta"
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#EA580C] hover:bg-orange-600 text-white font-extrabold px-6 py-4 text-base shadow-lg shadow-orange-600/30 transition"
               >
-                <QrCode className="w-5 h-5 shrink-0" />
-                <span>Activar Mi Identicard</span>
+                <Users className="w-5 h-5 shrink-0" />
+                <span>Mi Comunidad</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </Link>
 
@@ -88,16 +88,16 @@ export default function HomePage() {
 
             <div className="grid grid-cols-3 gap-4 pt-4 border-t border-white/10 text-xs sm:text-sm">
               <div>
-                <p className="font-extrabold text-amber-400 text-lg sm:text-xl">Desde S/ 15</p>
-                <p className="text-slate-300">Identicard Turista 7 días</p>
+                <p className="font-extrabold text-amber-400 text-lg sm:text-xl">Gratis</p>
+                <p className="text-slate-300">Entra a Mi Comunidad y elige tu rol</p>
               </div>
               <div>
                 <p className="font-extrabold text-emerald-400 text-lg sm:text-xl">100% QR</p>
-                <p className="text-slate-300">Explora comercios y tours con tu Identicard.</p>
+                <p className="text-slate-300">Conecta viajeros, comercios y rutas</p>
               </div>
               <div>
-                <p className="font-extrabold text-sky-300 text-lg sm:text-xl">Comunidad</p>
-                <p className="text-slate-300">El turismo local depende de nosotros mismos</p>
+                <p className="font-extrabold text-sky-300 text-lg sm:text-xl">Economía Local</p>
+                <p className="text-slate-300">Valor que se queda en la comunidad</p>
               </div>
             </div>
           </div>
@@ -107,46 +107,49 @@ export default function HomePage() {
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-[11px] uppercase tracking-widest text-amber-300 font-bold">
-                    Mi Identicard Digital
+                    Ecosistema de Turismo Local
                   </p>
                   <h2 className="text-xl font-extrabold text-white">IDENTICARD.ME</h2>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold shrink-0">
-                  ACTIVO · PERÚ
+                  COMUNIDAD ACTIVA
                 </span>
               </div>
 
               <div className="rounded-2xl bg-white/5 border border-white/10 p-4 space-y-2.5 text-xs text-slate-200">
                 <div className="flex items-center gap-2.5">
-                  <BadgePercent className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>Descuentos directos en restaurantes, hoteles y negocios locales</span>
+                  <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>Adopta un rol: viajero, vecino, negocio, agencia, guía o eventos</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <CarFront className="w-4 h-4 text-sky-400 shrink-0" />
-                  <span>Directorio de transporte seguro: mototaxis, motos lineales y taxis verificados</span>
+                  <span>
+                    Transporte seguro: mototaxis, motos lineales y taxis verificados
+                  </span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <Compass className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Tarifa preferencial en tours y agencias aliadas</span>
+                  <BadgePercent className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Beneficios locales y precios justos en restaurantes, hoteles y tours</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <Users className="w-4 h-4 text-orange-400 shrink-0" />
-                  <span>Enlace de Embajador con S/ 20 por socio anual referido</span>
+                  <span>Red colaborativa donde cada actor impulsa la economía del lugar</span>
                 </div>
               </div>
 
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
                 <div>
-                  <p className="text-[11px] text-slate-400">Identicard Anual</p>
+                  <p className="text-[11px] text-slate-400">Acceso inicial</p>
                   <p className="text-2xl font-extrabold text-white">
-                    S/ 60 <span className="text-xs font-normal text-slate-300">/ 365 días</span>
+                    Mi Comunidad{' '}
+                    <span className="text-xs font-normal text-emerald-300">· ingreso libre</span>
                   </p>
                 </div>
                 <Link
-                  href="/participar"
+                  href="/cuenta"
                   className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition shrink-0"
                 >
-                  Activar Mi Identicard
+                  Mi Comunidad
                 </Link>
               </div>
             </div>
@@ -162,7 +165,7 @@ export default function HomePage() {
               Rutas y Comunidades Activas
             </p>
             <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0B1F3A]">
-              Tu Identicard en cada destino para disfrutar lo mejor del lugar
+              Comunidades locales que abren sus puertas al mundo
             </h2>
           </div>
           <Link
@@ -211,7 +214,8 @@ export default function HomePage() {
               Elige Tu Identicard
             </h2>
             <p className="text-sm text-slate-600">
-              Queremos que los viajeros y residentes puedan disfrutar de los mejores lugares y servicios locales con facilidades.
+              Entra primero a Mi Comunidad y, si deseas beneficios de socio o viajero, activa tu
+              Identicard para apoyar y aprovechar el circuito local.
             </p>
           </div>
 
@@ -237,7 +241,10 @@ export default function HomePage() {
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Contacto directo con unidades de transporte seguro (mototaxis, motos lineales y taxis verificados)</span>
+                    <span>
+                      Contacto directo con unidades de transporte seguro (mototaxis, motos lineales y
+                      taxis verificados)
+                    </span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -247,7 +254,7 @@ export default function HomePage() {
               </div>
 
               <Link
-                href="/participar"
+                href="/participar?rol=turista"
                 className="w-full text-center rounded-2xl bg-[#0B1F3A] hover:bg-slate-800 text-white font-extrabold py-3.5 text-sm transition"
               >
                 Activar Identicard Turista (S/ 15)
@@ -274,7 +281,7 @@ export default function HomePage() {
                 <ul className="space-y-2.5 text-sm text-slate-700">
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>Beneficios ilimitados todo el año en todos los destinos del Perú</span>
+                    <span>Beneficios ilimitados todo el año en todos los destinos afiliados</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -283,7 +290,7 @@ export default function HomePage() {
                   <li className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <span>
-                      <strong>Gana S/ 20</strong> por cada amigo o turista que active su Identicard
+                      <strong>Gana S/ 20</strong> por cada amigo o viajero que active su Identicard
                       Anual con tu código
                     </span>
                   </li>
@@ -291,7 +298,7 @@ export default function HomePage() {
               </div>
 
               <Link
-                href="/participar"
+                href="/participar?rol=anual"
                 className="w-full text-center rounded-2xl bg-[#EA580C] hover:bg-orange-700 text-white font-extrabold py-3.5 text-sm shadow-md shadow-orange-600/20 transition"
               >
                 Activar Identicard Anual (S/ 60)
@@ -305,10 +312,10 @@ export default function HomePage() {
       <section id="ecosistema" className="max-w-6xl mx-auto px-4 py-14 space-y-8">
         <div className="text-center max-w-2xl mx-auto space-y-2">
           <p className="text-xs font-extrabold uppercase tracking-wider text-emerald-700">
-            Ecosistema Colaborativo
+            Ecosistema del Turismo Local
           </p>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B1F3A]">
-            Una comunidad donde todos ganan
+            Adopta un rol y activa la economía de tu comunidad
           </h2>
         </div>
 
@@ -319,8 +326,9 @@ export default function HomePage() {
             </div>
             <h3 className="font-extrabold text-lg text-[#0B1F3A]">1. Viajeros y Vecinos</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Activan su <strong>Identicard</strong> (S/ 15 turista o S/ 60 anual) para ahorrar en
-              cada parada y ganar S/ 20 por cada socio referido.
+              Ingresan a <strong>Mi Comunidad</strong> y pueden activar su Identicard (S/ 15
+              turista o S/ 60 anual) para ahorrar en cada parada y ganar S/ 20 por cada socio
+              referido.
             </p>
           </div>
 
@@ -341,8 +349,8 @@ export default function HomePage() {
             </div>
             <h3 className="font-extrabold text-lg text-[#0B1F3A]">3. Negocios Locales</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Ingresan <strong>a nuestra comunidad</strong> ofreciendo un beneficio a nuestros socios y
-              visitantes, integrando parte del circuito turístico que promovemos.
+              Se integran a la comunidad ofreciendo un beneficio a socios y visitantes, moviendo
+              el consumo directo dentro del circuito turístico y comercial.
             </p>
           </div>
 
@@ -350,10 +358,10 @@ export default function HomePage() {
             <div className="w-11 h-11 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center">
               <Users className="w-6 h-6" />
             </div>
-            <h3 className="font-extrabold text-lg text-[#0B1F3A]">4. Agencias y Guías</h3>
+            <h3 className="font-extrabold text-lg text-[#0B1F3A]">4. Agencias, Guías y Eventos</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Son parte de nuestra comunidad, quienes ofrecen sus rutas, tours y experiencias, conectando directo con
-              viajeros en Catacaos, Lobitos, Pimentel, Paracas y cualquier destino.
+              Articulan rutas, tours, artesanía y experiencias locales conectando con viajeros de
+              todo el mundo en Catacaos, Lobitos, Pimentel, Paracas y más destinos.
             </p>
           </div>
         </div>
@@ -363,12 +371,12 @@ export default function HomePage() {
       <footer className="bg-[#0B1F3A] text-slate-400 py-8 px-4 text-xs">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
           <p>
-            <strong className="text-white">IDENTICARD.ME</strong> · Identicard Perú, Transporte
-            Seguro y Beneficios Locales.
+            <strong className="text-white">IDENTICARD.ME</strong> · Ecosistema de Turismo Local,
+            Transporte Seguro y Comunidad.
           </p>
           <div className="flex items-center gap-4">
             <Link href="/cuenta" className="hover:text-white transition">
-              Mi Identicard
+              Mi Comunidad
             </Link>
             <Link href="/directorio" className="hover:text-white transition">
               Directorio
