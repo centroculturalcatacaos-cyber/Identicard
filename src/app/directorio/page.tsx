@@ -83,6 +83,10 @@ export default function DirectorioPage() {
     if (destinoQuery) {
       setBusqueda(destinoQuery);
     }
+    const vistaQuery = params?.get('vista')?.trim().toLowerCase();
+    if (vistaQuery === 'transporte') {
+      setVista('transporte');
+    }
 
     async function cargarDirectorio() {
       setCargando(true);
@@ -126,27 +130,46 @@ export default function DirectorioPage() {
         }
 
         const hoy = fechaHoyLima();
-        const { data: jornadasValidas } = await supabasePublic
+        const { data: jornadasValidas, error: errJornadas } = await supabasePublic
           .from('jornadas_transportista')
           .select('transportista_id, fecha_jornada')
           .eq('fecha_jornada', hoy)
           .eq('estado_pago', 'validado');
 
-        const idsValidos = (jornadasValidas ?? []).map((j) => j.transportista_id);
-        if (idsValidos.length > 0) {
-          const { data: transpData } = await supabasePublic
-            .from('transportistas')
-            .select('id, nombre_completo, tipo_vehiculo, placa, zona_operacion, whatsapp')
-            .in('id', idsValidos)
-            .eq('activo', true);
-
-          const listaActivos: TransportistaActivoHoy[] = (transpData ?? []).map((t) => ({
-            ...t,
-            fecha_jornada: hoy,
-          }));
-          setTransportistasHoy(listaActivos);
-        } else {
+        if (errJornadas) {
+          setErrorCarga((prev) =>
+            prev ? `${prev} · Transporte: ${errJornadas.message}` : `Transporte: ${errJornadas.message}`
+          );
           setTransportistasHoy([]);
+        } else {
+          const idsValidos = Array.from(
+            new Set((jornadasValidas ?? []).map((j) => j.transportista_id).filter(Boolean))
+          );
+
+          if (idsValidos.length > 0) {
+            const { data: transpData, error: errTransp } = await supabasePublic
+              .from('transportistas')
+              .select('id, nombre_completo, tipo_vehiculo, placa, zona_operacion, whatsapp')
+              .in('id', idsValidos)
+              .eq('activo', true);
+
+            if (errTransp) {
+              setErrorCarga((prev) =>
+                prev
+                  ? `${prev} · Unidades: ${errTransp.message}`
+                  : `Unidades: ${errTransp.message}`
+              );
+              setTransportistasHoy([]);
+            } else {
+              const listaActivos: TransportistaActivoHoy[] = (transpData ?? []).map((t) => ({
+                ...t,
+                fecha_jornada: hoy,
+              }));
+              setTransportistasHoy(listaActivos);
+            }
+          } else {
+            setTransportistasHoy([]);
+          }
         }
       } catch (err) {
         setErrorCarga(err instanceof Error ? err.message : 'Error al cargar el directorio.');
