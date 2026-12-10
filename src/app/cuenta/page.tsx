@@ -14,7 +14,6 @@ import {
   Share2,
   ScanLine,
   Gift,
-  Send,
   Building2,
   Briefcase,
   PartyPopper,
@@ -65,6 +64,8 @@ type NegocioItem = {
   address: string | null;
   whatsapp: string | null;
   description: string | null;
+  logo_url?: string | null;
+  photo_url?: string | null;
   status: string;
 };
 
@@ -284,6 +285,9 @@ export default function CuentaIdenticardPage() {
   const [zonaOficina, setZonaOficina] = useState('');
   const [contactoOficina, setContactoOficina] = useState('');
   const [detalleOficina, setDetalleOficina] = useState('');
+  const [logoOficina, setLogoOficina] = useState('');
+  const [photoOficina, setPhotoOficina] = useState('');
+  const [subiendoMedia, setSubiendoMedia] = useState(false);
   const [guardandoOficina, setGuardandoOficina] = useState(false);
 
   function cambiarPestana(nuevaPestana: PestanaCuenta) {
@@ -444,12 +448,54 @@ export default function CuentaIdenticardPage() {
       telefonoVerificado.startsWith('51') ? telefonoVerificado.slice(2) : telefonoVerificado
     );
     setDetalleOficina('');
+    setLogoOficina('');
+    setPhotoOficina('');
     setErrorMsg(null);
 
     if (hacerScroll) {
       setTimeout(() => {
         oficinaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 60);
+    }
+  }
+
+  async function subirImagenOficina(file: File, destino: 'logo' | 'foto') {
+    setSubiendoMedia(true);
+    setErrorMsg(null);
+    try {
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
+      const ruta = `${destino}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
+      const { error: uploadError } = await supabasePublic.storage
+        .from('identicard-media')
+        .upload(ruta, file, {
+          contentType: file.type || 'image/png',
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabasePublic.storage
+        .from('identicard-media')
+        .getPublicUrl(ruta);
+
+      if (destino === 'logo') {
+        setLogoOficina(urlData.publicUrl);
+      } else {
+        setPhotoOficina(urlData.publicUrl);
+      }
+
+      setAvisoOk(
+        destino === 'logo'
+          ? 'Logo cargado correctamente para tu oficina/negocio.'
+          : 'Foto del negocio/espacio cargada correctamente.'
+      );
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'No se pudo subir la imagen al almacenamiento.'
+      );
+    } finally {
+      setSubiendoMedia(false);
     }
   }
 
@@ -487,6 +533,8 @@ export default function CuentaIdenticardPage() {
             description: detalleOficina.trim() || config.descripcion,
             address: zonaOficina.trim() || null,
             whatsapp: contactoOficina.trim(),
+            logo_url: logoOficina.trim() || null,
+            photo_url: photoOficina.trim() || null,
             status: 'pending',
           },
           benefit: detalleOficina.trim()
@@ -511,6 +559,8 @@ export default function CuentaIdenticardPage() {
       );
       setNombreOficina('');
       setDetalleOficina('');
+      setLogoOficina('');
+      setPhotoOficina('');
       await refrescarCuenta();
     } catch (err) {
       setErrorMsg(
@@ -579,16 +629,23 @@ export default function CuentaIdenticardPage() {
     <main className="min-h-screen overflow-x-hidden bg-slate-950 text-slate-100 p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-6">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
-          <div className="space-y-1">
-            <p className="text-xs uppercase tracking-wider text-emerald-400 font-bold">
-              Turismo Local · Asume un rol dentro de tu comunidad
-            </p>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-white">
-              {nombreUsuario ? `Hola, ${nombreUsuario} · Mi Comunidad` : 'Mi Comunidad'}
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-400">
-              Regístrate y asume un rol dentro de tu comunidad. Apoya al Turismo Local.
-            </p>
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo-identicard.png"
+              alt="Identicard"
+              className="h-11 w-11 rounded-2xl object-cover border border-slate-800 bg-slate-900 shrink-0"
+            />
+            <div className="space-y-1">
+              <p className="text-xs uppercase tracking-wider text-emerald-400 font-bold">
+                Turismo Local · Asume un rol dentro de tu comunidad
+              </p>
+              <h1 className="text-2xl md:text-3xl font-extrabold text-white">
+                {nombreUsuario ? `Hola, ${nombreUsuario} · Mi Comunidad` : 'Mi Comunidad'}
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-400">
+                Regístrate y asume un rol dentro de tu comunidad. Apoya al Turismo Local.
+              </p>
+            </div>
           </div>
 
           {sesionActiva && (
@@ -1033,14 +1090,21 @@ export default function CuentaIdenticardPage() {
                     <h2 className="text-lg font-extrabold text-white">
                       Mis Registros en el Ecosistema ({negocios.length})
                     </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {negocios.map((biz) => {
                         const activaBiz = biz.status === 'active';
                         return (
                           <div
                             key={biz.id}
-                            className="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-2"
+                            className="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-3"
                           >
+                            {biz.photo_url && (
+                              <img
+                                src={biz.photo_url}
+                                alt={biz.name}
+                                className="h-36 w-full rounded-xl object-cover border border-slate-800"
+                              />
+                            )}
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-[11px] uppercase font-bold text-slate-400">
                                 {biz.category}
@@ -1055,7 +1119,21 @@ export default function CuentaIdenticardPage() {
                                 </span>
                               )}
                             </div>
-                            <p className="font-extrabold text-white">{biz.name}</p>
+                            <div className="flex items-center gap-2.5">
+                              {biz.logo_url && (
+                                <img
+                                  src={biz.logo_url}
+                                  alt={`Logo de ${biz.name}`}
+                                  className="h-10 w-10 rounded-lg object-cover border border-slate-700 bg-slate-900 shrink-0"
+                                />
+                              )}
+                              <div>
+                                <p className="font-extrabold text-white">{biz.name}</p>
+                                {biz.address && (
+                                  <p className="text-[11px] text-slate-400">{biz.address}</p>
+                                )}
+                              </div>
+                            </div>
                             {biz.description && (
                               <p className="text-xs text-slate-300">{biz.description}</p>
                             )}
@@ -1214,6 +1292,55 @@ export default function CuentaIdenticardPage() {
                         </div>
                       </div>
 
+                      {/* Subida de Logo y Foto del negocio */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-2">
+                          <label className="block text-xs font-semibold text-slate-200">
+                            Logo del negocio / oficina (Opcional)
+                          </label>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={subiendoMedia || guardandoOficina}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) subirImagenOficina(f, 'logo');
+                            }}
+                            className="w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-300 hover:file:bg-slate-700"
+                          />
+                          {logoOficina && (
+                            <img
+                              src={logoOficina}
+                              alt="Vista previa del logo"
+                              className="h-16 w-16 rounded-xl object-cover border border-slate-700 bg-slate-950"
+                            />
+                          )}
+                        </div>
+
+                        <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-2">
+                          <label className="block text-xs font-semibold text-slate-200">
+                            Foto del local, producto o servicio (Opcional)
+                          </label>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={subiendoMedia || guardandoOficina}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) subirImagenOficina(f, 'foto');
+                            }}
+                            className="w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-amber-300 hover:file:bg-slate-700"
+                          />
+                          {photoOficina && (
+                            <img
+                              src={photoOficina}
+                              alt="Vista previa de la foto"
+                              className="h-24 w-full rounded-xl object-cover border border-slate-700 bg-slate-950"
+                            />
+                          )}
+                        </div>
+                      </div>
+
                       <div className="pt-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-slate-800/80">
                         <p className="text-xs text-slate-400">
                           Se envía en estado <strong>En validación</strong> para aprobarse antes de
@@ -1222,11 +1349,14 @@ export default function CuentaIdenticardPage() {
 
                         <button
                           type="submit"
-                          disabled={guardandoOficina}
+                          disabled={subiendoMedia || guardandoOficina}
                           className="rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold px-6 py-3 text-sm flex items-center justify-center gap-2 transition shrink-0"
                         >
-                          <Send className="w-4 h-4" />
-                          {guardandoOficina ? 'Enviando a validación...' : 'Enviar a Validación'}
+                          {subiendoMedia
+                            ? 'Subiendo imagen...'
+                            : guardandoOficina
+                              ? 'Enviando a validación...'
+                              : 'Enviar y Guardar en Oficina'}
                         </button>
                       </div>
                     </form>
