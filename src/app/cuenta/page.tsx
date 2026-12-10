@@ -253,6 +253,13 @@ const OFICINAS_ROL: ConfigOficina[] = [
   },
 ];
 
+const RUBROS_NEGOCIO = [
+  { value: 'restaurante', label: 'Restaurante / Picantería / Café' },
+  { value: 'hotel', label: 'Hotel / Hospedaje / Resort' },
+  { value: 'farmacia', label: 'Farmacia / Botica / Salud' },
+  { value: 'tienda', label: 'Tienda / Minimarket / Comercio' },
+];
+
 export default function CuentaIdenticardPage() {
   const [pestanaActiva, setPestanaActiva] = useState<PestanaCuenta>('tarjeta');
 
@@ -281,6 +288,7 @@ export default function CuentaIdenticardPage() {
   // Formulario de oficinas/negocios
   const oficinaRef = useRef<HTMLDivElement | null>(null);
   const [oficinaActiva, setOficinaActiva] = useState<OficinaRolId>('negocio');
+  const [rubroNegocio, setRubroNegocio] = useState('restaurante');
   const [nombreOficina, setNombreOficina] = useState('');
   const [zonaOficina, setZonaOficina] = useState('');
   const [contactoOficina, setContactoOficina] = useState('');
@@ -442,6 +450,7 @@ export default function CuentaIdenticardPage() {
 
   function seleccionarOficina(rol: OficinaRolId, hacerScroll = true) {
     setOficinaActiva(rol);
+    setRubroNegocio('restaurante');
     setNombreOficina('');
     setZonaOficina('');
     setContactoOficina(
@@ -511,6 +520,7 @@ export default function CuentaIdenticardPage() {
     setAvisoOk(null);
 
     const config = OFICINAS_ROL.find((o) => o.id === oficinaActiva) ?? OFICINAS_ROL[0];
+    const categoriaFinal = oficinaActiva === 'negocio' ? rubroNegocio : config.categoriaDb;
     const slugGenerado = generarSlug(nombreOficina.trim());
     const telDueno = normalizarTelefono(telefonoVerificado || contactoOficina);
 
@@ -529,7 +539,7 @@ export default function CuentaIdenticardPage() {
             phone_owner: telDueno || null,
             name: nombreOficina.trim(),
             slug: slugGenerado,
-            category: config.categoriaDb,
+            category: categoriaFinal,
             description: detalleOficina.trim() || config.descripcion,
             address: zonaOficina.trim() || null,
             whatsapp: contactoOficina.trim(),
@@ -1238,6 +1248,25 @@ export default function CuentaIdenticardPage() {
                     </div>
 
                     <form onSubmit={guardarEnOficina} className="space-y-4 pt-1">
+                      {oficinaActiva === 'negocio' && (
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-amber-300">
+                            Rubro específico del negocio *
+                          </label>
+                          <select
+                            value={rubroNegocio}
+                            onChange={(e) => setRubroNegocio(e.target.value)}
+                            className="w-full rounded-xl bg-slate-900 border border-amber-500/40 px-4 py-3 text-sm text-white focus:outline-none focus:border-amber-400"
+                          >
+                            {RUBROS_NEGOCIO.map((r) => (
+                              <option key={r.value} value={r.value}>
+                                {r.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-1.5">
                           <label className="text-xs font-semibold text-slate-200">

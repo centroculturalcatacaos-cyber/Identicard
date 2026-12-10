@@ -30,6 +30,8 @@ type NegocioAprobado = {
   description: string | null;
   address: string | null;
   whatsapp: string | null;
+  logo_url?: string | null;
+  photo_url?: string | null;
   status: string;
   benefits?: BeneficioItem[];
 };
@@ -42,6 +44,30 @@ type TransportistaActivoHoy = {
   zona_operacion: string;
   whatsapp: string;
   fecha_jornada: string;
+};
+
+const CATEGORIAS_FILTRO = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'restaurante', label: 'Restaurantes' },
+  { id: 'hotel', label: 'Hoteles' },
+  { id: 'farmacia', label: 'Farmacias' },
+  { id: 'tienda', label: 'Tiendas' },
+  { id: 'agencia', label: 'Agencias' },
+  { id: 'artesano', label: 'Artesanos' },
+  { id: 'guia', label: 'Guías' },
+  { id: 'eventos', label: 'Eventos' },
+];
+
+const ETIQUETA_CATEGORIA: Record<string, string> = {
+  restaurante: 'Restaurante / Gastronomía',
+  hotel: 'Hotel / Hospedaje',
+  farmacia: 'Farmacia / Salud',
+  tienda: 'Tienda / Comercio',
+  comercio: 'Comercio Local',
+  agencia: 'Agencia de Viajes',
+  artesano: 'Artesano / Taller',
+  guia: 'Guía Local',
+  eventos: 'Eventos y Espectáculos',
 };
 
 function fechaHoyLima(): string {
@@ -83,6 +109,10 @@ export default function DirectorioPage() {
     if (destinoQuery) {
       setBusqueda(destinoQuery);
     }
+    const catQuery = params?.get('categoria')?.trim().toLowerCase();
+    if (catQuery) {
+      setCategoriaFiltro(catQuery);
+    }
     const vistaQuery = params?.get('vista')?.trim().toLowerCase();
     if (vistaQuery === 'transporte') {
       setVista('transporte');
@@ -95,7 +125,7 @@ export default function DirectorioPage() {
       try {
         const { data: bizData, error: errBiz } = await supabasePublic
           .from('businesses')
-          .select('id, name, slug, category, description, address, whatsapp, status')
+          .select('id, name, slug, category, description, address, whatsapp, logo_url, photo_url, status')
           .eq('status', 'active')
           .order('created_at', { ascending: false });
 
@@ -182,7 +212,11 @@ export default function DirectorioPage() {
   }, []);
 
   const negociosFiltrados = negocios.filter((biz) => {
-    const coincideCat = categoriaFiltro === 'todos' || biz.category === categoriaFiltro;
+    const coincideCat =
+      categoriaFiltro === 'todos' ||
+      biz.category === categoriaFiltro ||
+      (categoriaFiltro === 'tienda' && biz.category === 'comercio');
+
     const q = busqueda.trim().toLowerCase();
     const coincideTexto =
       !q ||
@@ -214,11 +248,11 @@ export default function DirectorioPage() {
               Directorio Verificado · Identicard.me
             </span>
             <h1 className="text-2xl sm:text-4xl font-extrabold text-[#0B1F3A]">
-              Comercios, Tours y Transporte Activo Hoy
+              Hoteles, Restaurantes, Tours y Transporte Activo
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
-              Solo mostramos negocios y agencias aprobados, y motorizados con su jornada del día
-              validada para que viajes con confianza.
+              Filtra por rubro para encontrar hospedajes, gastronomía, farmacias, artesanos o
+              motorizados con jornada del día validada.
             </p>
           </div>
 
@@ -265,8 +299,8 @@ export default function DirectorioPage() {
           </button>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+        <div className="space-y-3">
+          <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -274,7 +308,7 @@ export default function DirectorioPage() {
               onChange={(e) => setBusqueda(e.target.value)}
               placeholder={
                 vista === 'comercios'
-                  ? 'Buscar por destino (Catacaos, Lobitos...), local o beneficio...'
+                  ? 'Buscar por destino (Catacaos, Piura, Lobitos...), hotel, plato o beneficio...'
                   : 'Buscar por placa, zona o tipo de unidad (mototaxi, moto, taxi)...'
               }
               className="w-full rounded-2xl bg-white border border-slate-300 pl-10 pr-4 py-2.5 text-sm text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
@@ -283,21 +317,14 @@ export default function DirectorioPage() {
 
           {vista === 'comercios' && (
             <div className="flex flex-wrap gap-1.5">
-              {[
-                { id: 'todos', label: 'Todos' },
-                { id: 'comercio', label: 'Comercios' },
-                { id: 'agencia', label: 'Agencias' },
-                { id: 'eventos', label: 'Eventos' },
-                { id: 'artesano', label: 'Artesanos' },
-                { id: 'guia', label: 'Guías' },
-              ].map((cat) => (
+              {CATEGORIAS_FILTRO.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => setCategoriaFiltro(cat.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
                     categoriaFiltro === cat.id
-                      ? 'bg-[#EA580C] border-[#EA580C] text-white'
+                      ? 'bg-[#EA580C] border-[#EA580C] text-white shadow-sm'
                       : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -316,10 +343,10 @@ export default function DirectorioPage() {
           negociosFiltrados.length === 0 ? (
             <div className="rounded-3xl bg-white border border-slate-200 p-8 text-center space-y-3">
               <p className="text-sm font-bold text-[#0B1F3A]">
-                Aún no hay comercios o destinos aprobados que coincidan con tu búsqueda.
+                Aún no hay establecimientos aprobados en este filtro.
               </p>
               <p className="text-xs text-slate-600">
-                Los nuevos registros pasan por validación antes de mostrarse al público.
+                Prueba seleccionando &quot;Todos&quot; o limpia el texto de búsqueda.
               </p>
             </div>
           ) : (
@@ -331,52 +358,78 @@ export default function DirectorioPage() {
                   biz.whatsapp,
                   `Hola ${biz.name}, vi su perfil en IDENTICARD.ME y quisiera consultar por su servicio y beneficios.`
                 );
+                const etiquetaCat =
+                  ETIQUETA_CATEGORIA[biz.category] || biz.category;
 
                 return (
                   <article
                     key={biz.id}
-                    className="rounded-3xl bg-white border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4"
+                    className="rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between"
                   >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold uppercase">
-                          {biz.category}
-                        </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Verificado
-                        </span>
-                      </div>
-
-                      <h2 className="text-lg font-extrabold text-[#0B1F3A]">{biz.name}</h2>
-
-                      {biz.address && (
-                        <p className="text-xs text-slate-500 flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                          <span>{biz.address}</span>
-                        </p>
+                    <div>
+                      {biz.photo_url && (
+                        <img
+                          src={biz.photo_url}
+                          alt={biz.name}
+                          className="h-44 w-full object-cover border-b border-slate-100"
+                        />
                       )}
 
-                      {biz.description && (
-                        <p className="text-xs text-slate-600 leading-relaxed">{biz.description}</p>
-                      )}
-
-                      {beneficioActivo && (
-                        <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-950 font-semibold">
-                          Beneficio Identicard: {beneficioActivo.title}
+                      <div className="p-5 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold">
+                            {etiquetaCat}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5" /> Verificado
+                          </span>
                         </div>
-                      )}
+
+                        <div className="flex items-center gap-3">
+                          {biz.logo_url && (
+                            <img
+                              src={biz.logo_url}
+                              alt={`Logo de ${biz.name}`}
+                              className="h-11 w-11 rounded-xl object-cover border border-slate-200 bg-slate-50 shrink-0"
+                            />
+                          )}
+                          <div>
+                            <h2 className="text-lg font-extrabold text-[#0B1F3A] leading-tight">
+                              {biz.name}
+                            </h2>
+                            {biz.address && (
+                              <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                                <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                <span>{biz.address}</span>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {biz.description && (
+                          <p className="text-xs text-slate-600 leading-relaxed">{biz.description}</p>
+                        )}
+
+                        {beneficioActivo && (
+                          <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-950 font-semibold">
+                            Beneficio Identicard: {beneficioActivo.title}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     {waUrl && (
-                      <a
-                        href={waUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5 transition"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        <span>Contactar por WhatsApp</span>
-                      </a>
+                      <div className="px-5 pb-5">
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5 transition"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                          <span>Contactar por WhatsApp</span>
+                        </a>
+                      </div>
                     )}
                   </article>
                 );
