@@ -79,6 +79,16 @@ function fechaHoyLima(): string {
   }).format(new Date());
 }
 
+function limpiarUrlImagen(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const limpia = raw.trim();
+  if (!limpia) return null;
+  if (limpia.startsWith('http://') || limpia.startsWith('https://') || limpia.startsWith('/')) {
+    return limpia;
+  }
+  return null;
+}
+
 function construirUrlWhatsApp(rawTelefono: string | null | undefined, mensaje: string): string | null {
   if (!rawTelefono) return null;
   const digitos = rawTelefono.replace(/\D/g, '');
@@ -101,6 +111,7 @@ export default function DirectorioPage() {
   const [transportistasHoy, setTransportistasHoy] = useState<TransportistaActivoHoy[]>([]);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const [imagenesRotas, setImagenesRotas] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const params =
@@ -125,7 +136,9 @@ export default function DirectorioPage() {
       try {
         const { data: bizData, error: errBiz } = await supabasePublic
           .from('businesses')
-          .select('id, name, slug, category, description, address, whatsapp, logo_url, photo_url, status')
+          .select(
+            'id, name, slug, category, description, address, whatsapp, logo_url, photo_url, status'
+          )
           .eq('status', 'active')
           .order('created_at', { ascending: false });
 
@@ -154,6 +167,8 @@ export default function DirectorioPage() {
           setNegocios(
             listaBiz.map((b) => ({
               ...b,
+              logo_url: limpiarUrlImagen(b.logo_url),
+              photo_url: limpiarUrlImagen(b.photo_url),
               benefits: beneficiosPorNegocio[b.id] ?? [],
             }))
           );
@@ -237,6 +252,10 @@ export default function DirectorioPage() {
       t.tipo_vehiculo.toLowerCase().includes(q)
     );
   });
+
+  function marcarImagenRota(clave: string) {
+    setImagenesRotas((prev) => (prev[clave] ? prev : { ...prev, [clave]: true }));
+  }
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-[#FAF8F5] text-slate-900 px-4 py-8">
@@ -358,8 +377,9 @@ export default function DirectorioPage() {
                   biz.whatsapp,
                   `Hola ${biz.name}, vi su perfil en IDENTICARD.ME y quisiera consultar por su servicio y beneficios.`
                 );
-                const etiquetaCat =
-                  ETIQUETA_CATEGORIA[biz.category] || biz.category;
+                const etiquetaCat = ETIQUETA_CATEGORIA[biz.category] || biz.category;
+                const mostrarFoto = Boolean(biz.photo_url) && !imagenesRotas[`photo-${biz.id}`];
+                const mostrarLogo = Boolean(biz.logo_url) && !imagenesRotas[`logo-${biz.id}`];
 
                 return (
                   <article
@@ -367,10 +387,11 @@ export default function DirectorioPage() {
                     className="rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between"
                   >
                     <div>
-                      {biz.photo_url && (
+                      {mostrarFoto && (
                         <img
-                          src={biz.photo_url}
+                          src={biz.photo_url!}
                           alt={biz.name}
+                          onError={() => marcarImagenRota(`photo-${biz.id}`)}
                           className="h-44 w-full object-cover border-b border-slate-100"
                         />
                       )}
@@ -386,10 +407,11 @@ export default function DirectorioPage() {
                         </div>
 
                         <div className="flex items-center gap-3">
-                          {biz.logo_url && (
+                          {mostrarLogo && (
                             <img
-                              src={biz.logo_url}
+                              src={biz.logo_url!}
                               alt={`Logo de ${biz.name}`}
+                              onError={() => marcarImagenRota(`logo-${biz.id}`)}
                               className="h-11 w-11 rounded-xl object-cover border border-slate-200 bg-slate-50 shrink-0"
                             />
                           )}

@@ -116,6 +116,8 @@ export async function POST(req: NextRequest) {
           .slice(0, 45)}-${Math.random().toString(36).slice(2, 6)}`;
 
       const phoneOwnerNorm = normalizarTelefonoPeru(biz.phone_owner || biz.whatsapp || null);
+      const logoUrlLimpio = biz.logo_url ? String(biz.logo_url).trim() : null;
+      const photoUrlLimpio = biz.photo_url ? String(biz.photo_url).trim() : null;
 
       const { data: businessCreado, error: errBiz } = await supabaseAdmin
         .from('businesses')
@@ -128,6 +130,8 @@ export async function POST(req: NextRequest) {
           description: biz.description ? String(biz.description).trim() : null,
           address: biz.address ? String(biz.address).trim() : null,
           whatsapp: biz.whatsapp ? String(biz.whatsapp).trim() : null,
+          logo_url: logoUrlLimpio,
+          photo_url: photoUrlLimpio,
           status: biz.status || 'pending',
         })
         .select()
@@ -202,6 +206,8 @@ export async function POST(req: NextRequest) {
           `• Rubro/Oficina: <code>${businessCreado.category}</code> (${body.tipo_oficina || businessCreado.category})\n` +
           `• Zona: ${businessCreado.address || 'No especificada'}\n` +
           `• WhatsApp: ${businessCreado.whatsapp || 'Sin contacto'}\n` +
+          (businessCreado.logo_url ? `• Logo: ${businessCreado.logo_url}\n` : '') +
+          (businessCreado.photo_url ? `• Foto: ${businessCreado.photo_url}\n` : '') +
           (benefitCreado ? `• Beneficio/Detalle: <i>${benefitCreado.title}</i>` : ''),
         botonesNegocio
       );
@@ -278,11 +284,10 @@ export async function POST(req: NextRequest) {
       const monto = Number(body.monto_pagado ?? 3);
       const telNorm = normalizarTelefonoPeru(uni.telefono_normalizado || uni.whatsapp || null);
       const whatsappLimpio = String(uni.whatsapp || telNorm || '').trim() || null;
-      const referidoPor = String(
-        body.referido_por_codigo || uni.referido_por_codigo || ''
-      )
-        .trim()
-        .toUpperCase() || null;
+      const referidoPor =
+        String(body.referido_por_codigo || uni.referido_por_codigo || '')
+          .trim()
+          .toUpperCase() || null;
 
       if (!placaLimpia || !nombreMot) {
         return NextResponse.json(
@@ -321,7 +326,10 @@ export async function POST(req: NextRequest) {
 
       if (errUnidad || !unidadGuardada) {
         return NextResponse.json(
-          { ok: false, error: errUnidad?.message || 'No se pudo registrar la unidad de transporte.' },
+          {
+            ok: false,
+            error: errUnidad?.message || 'No se pudo registrar la unidad de transporte.',
+          },
           { status: 400 }
         );
       }
@@ -368,7 +376,9 @@ export async function POST(req: NextRequest) {
             `• Zona: ${unidadGuardada.zona_operacion || 'No especificada'}\n` +
             `• WhatsApp: ${unidadGuardada.whatsapp || unidadGuardada.telefono_normalizado || 'Sin contacto'}\n` +
             `• Promotor Ref.: <code>${unidadGuardada.referido_por_codigo || 'ninguno'}</code>` +
-            (unidadGuardada.referido_por_codigo ? ' (S/ 1.00 al validar · S/ 2.00 Identicard)' : '') +
+            (unidadGuardada.referido_por_codigo
+              ? ' (S/ 1.00 al validar · S/ 2.00 Identicard)'
+              : '') +
             `\n• Aporte jornada: <b>S/ ${monto.toFixed(2)}</b> · Ref: <code>${body.referencia_pago || 'sin ref.'}</code> · Estado: <b>PENDIENTE</b>`,
           botonesJornada
         );
